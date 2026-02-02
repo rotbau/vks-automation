@@ -16,7 +16,7 @@ spec:
     services:
       #ranges of network addresses; string array
       #CAUTION: must not overlap with Supervisor
-      cidrBlocks: ["10.96.0.0/12"]
+      cidrBlocks: ["198.51.100.0/12"]
     #network ranges from which Pod networks are allocated
     pods:
       #ranges of network addresses; string array
