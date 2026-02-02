@@ -1,9 +1,6 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
-# This MUST match an existing vSphere Namespace on your Supervisor
-namespace: test-ns
-
 resources:
   - ../base
   - cluster-params.yaml
