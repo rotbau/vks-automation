@@ -12,16 +12,16 @@ labels:
       istio: "true"
 
 # Using patches for the integers
-patches:
-  - target:
-      kind: Cluster
-    patch: |-
-      - op: replace
-        path: /spec/topology/controlPlane/replicas
-        value: 3
-      - op: replace
-        path: /spec/topology/workers/machineDeployments/0/replicas
-        value: 5
+#patches:
+#  - target:
+#      kind: Cluster
+#    patch: |-
+#      - op: replace
+#        path: /spec/topology/controlPlane/replicas
+#        value: 3
+#      - op: replace
+#        path: /spec/topology/workers/machineDeployments/0/replicas
+#        value: 5
 
 # Using replacements for the strings
 replacements:
@@ -60,3 +60,21 @@ replacements:
     targets:
       - select: { kind: Cluster }
         fieldPaths: ["spec.topology.variables.[name=storageClass].value"]
+  - source:
+      kind: ConfigMap
+      name: cluster-values
+      fieldPath: data.CP_REPLICAS
+    targets:
+      - select:
+          kind: Cluster
+        fieldPaths:
+          - spec.topology.controlPlane.replicas
+  - source:
+      kind: ConfigMap
+      name: cluster-values
+      fieldPath: data.NP1_REPLICAS
+    targets:
+      - select:
+          kind: Cluster
+        fieldPaths:
+          - spec.topology.workers.machineDeployments.0.replicas

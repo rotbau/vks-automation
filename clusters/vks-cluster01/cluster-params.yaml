@@ -8,6 +8,6 @@ data:
   VSPHERE_NAMESPACE: "test-ns"
   VKS_VERSION: "v1.32.7---vmware.3-fips-vkr.1"
   CP_REPLICAS: "1"
-  WORKER_REPLICAS: "1"
+  NP1_REPLICAS: "1"
   VM_CLASS: "best-effort-medium"
   STORAGE_CLASS: "vsan-default-storage-policy"
