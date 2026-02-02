@@ -8,27 +8,22 @@ spec:
     - git:
         repoURL: 'https://github.com/rotbau/vks-automation.git'
         revision: HEAD
-        directories:
-          - path: 'clusters/*'
-          # Exclude the base folder so Argo doesn't try to install the template
-          - path: 'clusters/base'
-            exclude: true
+        files:
+          - path: "clusters/*/cluster-info.json"
   template:
     metadata:
-      # Use the folder name as the app name (e.g., dev-cluster-01)
-      name: 'cluster-{{path.basename}}'
+      name: 'cluster-{{path.basename(1)}}'
+      namespace: argocd-shared
     spec:
       project: default
       source:
         repoURL: 'https://github.com/rotbau/vks-automation.git'
         targetRevision: HEAD
-        path: '{{path}}' # This dynamically points to the specific cluster folder
+        path: '{{path.directory}}'
       destination:
-        # CAPI manifests are always applied to the Management Cluster
         server: https://10.0.104.2:443
+        namespace: '{{vsphere_namespace}}' # Pulled from JSON
       syncPolicy:
         automated:
           prune: true
           selfHeal: true
-        syncOptions:
-          - CreateNamespace=false
