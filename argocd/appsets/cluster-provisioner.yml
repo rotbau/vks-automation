@@ -7,7 +7,7 @@ spec:
   generators:
     - git:
         repoURL: 'https://github.com/rotbau/vks-automation.git'
-        revision: MAIN
+        revision: main
         directories:
           - path: 'clusters/*'
           # Exclude the base folder so Argo doesn't try to install the template
@@ -21,7 +21,7 @@ spec:
       project: default
       source:
         repoURL: 'https://github.com/rotbau/vks-automation.git'
-        targetRevision: MAIN
+        targetRevision: main
         path: '{{path}}' # This dynamically points to the specific cluster folder
       destination:
         # CAPI manifests are always applied to the Management Cluster
