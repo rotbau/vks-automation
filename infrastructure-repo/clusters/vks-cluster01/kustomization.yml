@@ -1,0 +1,76 @@
+resources:
+  - ../base
+  - cluster-params.yaml
+
+replacements:
+  # Set Cluster Name and Namespace
+  - source:
+      kind: ConfigMap
+      name: cluster-settings
+      fieldPath: data.CLUSTER_NAME
+    targets:
+      - select: { kind: Cluster }
+        fieldPaths: ["metadata.name"]
+  - source:
+      kind: ConfigMap
+      name: cluster-settings
+      fieldPath: data.CLUSTER_NAMESPACE
+    targets:
+      - select: { kind: Cluster }
+        fieldPaths: ["metadata.namespace"]
+
+  # Set Topology Version (TKR)
+  - source:
+      kind: ConfigMap
+      name: cluster-settings
+      fieldPath: data.K8S_VERSION
+    targets:
+      - select: { kind: Cluster }
+        fieldPaths: ["spec.topology.version"]
+
+  # Set Control Plane Replicas
+  - source:
+      kind: ConfigMap
+      name: cluster-settings
+      fieldPath: data.CP_REPLICAS
+    targets:
+      - select: { kind: Cluster }
+        fieldPaths: ["spec.topology.controlPlane.replicas"]
+    options:
+      delimiter: '"' # Ensures the value is treated as an integer in YAML
+
+  # Set Worker Replicas
+  - source:
+      kind: ConfigMap
+      name: cluster-settings
+      fieldPath: data.WORKER_REPLICAS
+    targets:
+      - select: { kind: Cluster }
+        fieldPaths: ["spec.topology.workers.machineDeployments.0.replicas"]
+    options:
+      delimiter: '"'
+
+  # Set vmClass Variable
+  - source:
+      kind: ConfigMap
+      name: cluster-settings
+      fieldPath: data.VM_CLASS
+    targets:
+      - select: { kind: Cluster }
+        # This targets the 'value' field of the variable named 'vmClass'
+        fieldPaths: ["spec.topology.variables.[name=vmClass].value"]
+
+  # Set StorageClass
+  - source:
+      kind: ConfigMap
+      name: cluster-settings
+      fieldPath: data.STORAGE_CLASS
+    targets:
+      - select: { kind: Cluster }
+        # Targets the 'value' field of the variable named 'storageClass'
+        fieldPaths: ["spec.topology.variables.[name=storageClass].value"]
+
+# Add your labels for ArgoCD AppSet targeting
+commonLabels:
+  cert-manager: "true"
+  istio: "true"
