@@ -1,0 +1,28 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: vks-standard-repo
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+  - clusters:
+      selector:
+        matchLabels:
+          type: 'argo-managed'
+  template:
+    metadata:
+      name: '{{.name}}-vks-standard-repo'
+    spec:
+      project: "default"
+      source:
+        path: ./argocd/addons/vks-standard-packages/source
+        repoURL: https://github.com/rotbau/vks-automation
+        targetRevision: main
+      destination:
+        server: '{{.server}}'
+        namespace: tkg-system
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
