@@ -16,12 +16,12 @@ spec:
     services:
       #ranges of network addresses; string array
       #CAUTION: must not overlap with Supervisor
-      cidrBlocks: ["198.51.100.0/12"]
+      cidrBlocks: ["10.96.0.0/12"]
     #network ranges from which Pod networks are allocated
     pods:
       #ranges of network addresses; string array
       #CAUTION: must not overlap with Supervisor
-      cidrBlocks: ["192.168.0.0/16"]
+      cidrBlocks: ["198.51.100.0/12"]
     #domain name for services; string
     serviceDomain: "cluster.local"
   #specify the topology for the cluster
