@@ -14,7 +14,7 @@ replacements:
   - source:
       kind: ConfigMap
       name: cluster-settings
-      fieldPath: data.CLUSTER_NAMESPACE
+      fieldPath: data.VSPHERE_NAMESPACE
     targets:
       - select: { kind: Cluster }
         fieldPaths: ["metadata.namespace"]
@@ -23,7 +23,7 @@ replacements:
   - source:
       kind: ConfigMap
       name: cluster-settings
-      fieldPath: data.K8S_VERSION
+      fieldPath: data.VKS_VERSION
     targets:
       - select: { kind: Cluster }
         fieldPaths: ["spec.topology.version"]
