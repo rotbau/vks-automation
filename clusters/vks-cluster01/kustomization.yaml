@@ -9,14 +9,14 @@ replacements:
   # Set Cluster Name and Namespace
   - source:
       kind: ConfigMap
-      name: cluster-settings
+      name: cluster-values
       fieldPath: data.CLUSTER_NAME
     targets:
       - select: { kind: Cluster }
         fieldPaths: ["metadata.name"]
   - source:
       kind: ConfigMap
-      name: cluster-settings
+      name: cluster-values
       fieldPath: data.VSPHERE_NAMESPACE
     targets:
       - select: { kind: Cluster }
@@ -25,7 +25,7 @@ replacements:
   # Set Topology Version (TKR)
   - source:
       kind: ConfigMap
-      name: cluster-settings
+      name: cluster-values
       fieldPath: data.VKS_VERSION
     targets:
       - select: { kind: Cluster }
@@ -34,7 +34,7 @@ replacements:
   # Set Control Plane Replicas
   - source:
       kind: ConfigMap
-      name: cluster-settings
+      name: cluster-values
       fieldPath: data.CP_REPLICAS
     targets:
       - select: { kind: Cluster }
@@ -45,7 +45,7 @@ replacements:
   # Set Worker Replicas
   - source:
       kind: ConfigMap
-      name: cluster-settings
+      name: cluster-values
       fieldPath: data.WORKER_REPLICAS
     targets:
       - select: { kind: Cluster }
@@ -56,7 +56,7 @@ replacements:
   # Set vmClass Variable
   - source:
       kind: ConfigMap
-      name: cluster-settings
+      name: cluster-values
       fieldPath: data.VM_CLASS
     targets:
       - select: { kind: Cluster }
@@ -66,7 +66,7 @@ replacements:
   # Set StorageClass
   - source:
       kind: ConfigMap
-      name: cluster-settings
+      name: cluster-values
       fieldPath: data.STORAGE_CLASS
     targets:
       - select: { kind: Cluster }
