@@ -5,20 +5,25 @@ resources:
   - ../base
   - cluster-params.yaml
 
-# Use Patches for Integers (Replicas) to avoid the "options" error
+labels:
+  - includeSelectors: true
+    pairs:
+      cert-manager: "true"
+      istio: "true"
+
+# Using patches for the integers
 patches:
   - target:
       kind: Cluster
-      name: .* # Matches the cluster in this folder
     patch: |-
       - op: replace
         path: /spec/topology/controlPlane/replicas
-        value: 1
+        value: 3
       - op: replace
         path: /spec/topology/workers/machineDeployments/0/replicas
-        value: 1
+        value: 5
 
-# Use Replacements for Strings
+# Using replacements for the strings
 replacements:
   - source:
       kind: ConfigMap
@@ -55,7 +60,3 @@ replacements:
     targets:
       - select: { kind: Cluster }
         fieldPaths: ["spec.topology.variables.[name=storageClass].value"]
-
-commonLabels:
-  cert-manager: "true"
-  istio: "true"
