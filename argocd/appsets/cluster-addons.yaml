@@ -1,0 +1,51 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: universal-addon-manager
+  namespace: argocd-shared
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - matrix:
+        generators:
+          - clusters:
+              # Only look for clusters that have the cert-manager=enabled label
+              selector:
+                matchLabels:
+                  cert-manager: "enabled"
+          - git:
+              repoURL: 'https://github.com/rotbau/vks-automation.git'
+              revision: HEAD
+              directories:
+                - path: "addons/cert-manager"
+    # IMPORTANT: If a cluster is offline or API is slow, 
+    # check again every 30 seconds instead of the default 3 minutes.
+    requeueAfterSeconds: 30 
+  template:
+    metadata:
+      name: '{{.name}}-cert-manager'
+      namespace: argocd-shared
+    spec:
+      project: default
+      source:
+        repoURL: 'https://github.com/rotbau/vks-automation.git'
+        targetRevision: HEAD
+        path: '{{.path.path}}'
+      destination:
+        server: '{{.server}}'
+        namespace: tkg-system
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        retry:
+          limit: 5 # Retry 5 times if the initial sync fails
+          backoff:
+            duration: 10s
+            factor: 2
+            maxDuration: 3m
+        syncOptions:
+          - CreateNamespace=true
+          # VKS Packages can be "finicky" during initial cluster boot
+          - SkipDryRunOnMissingResource=true
