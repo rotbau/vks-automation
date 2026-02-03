@@ -4,7 +4,7 @@ metadata:
   name: cluster-provisioner
   namespace: argocd-shared
 spec:
-  # This is the secret sauce from your working example
+  # Enable Go templating to match your working example
   goTemplate: true
   goTemplateOptions: ["missingkey=error"]
   generators:
@@ -15,25 +15,23 @@ spec:
           - path: "clusters/*/cluster-info.json"
   template:
     metadata:
-      # In GoTemplate mode, we access the path object with a dot
-      # and use Go's 'base' function or the path helper
-      name: 'cluster-{{ index .path "basename" | lower }}'
-      namespace: argocd-shared
-template:
-    metadata:
-      # Use the 'base' function on the 'dir' (directory) of the path
-      # This turns "clusters/vks-cluster01/cluster-info.json" -> "vks-cluster01"
+      # Logic: Take "clusters/vks-cluster02/cluster-info.json" 
+      # 1. dir -> "clusters/vks-cluster02"
+      # 2. base -> "vks-cluster02"
       name: 'cluster-{{ .path | dir | base | lower }}'
+      # Must be the namespace where ArgoCD is running
       namespace: argocd-shared
     spec:
       project: default
       source:
         repoURL: 'https://github.com/rotbau/vks-automation.git'
         targetRevision: HEAD
-        # Use the 'dir' function to get the folder path for Kustomize
+        # This points to the folder containing your kustomization.yaml
         path: '{{ .path | dir }}'
       destination:
+        # The Supervisor Cluster API Endpoint
         server: https://10.0.104.2:443
+        # Injected from your cluster-info.json file
         namespace: '{{ .vsphere_namespace }}'
       syncPolicy:
         automated:
@@ -41,3 +39,5 @@ template:
           selfHeal: true
         syncOptions:
           - CreateNamespace=false
+          # CAPI resources can be large; skip validation if CRDs are slow to load
+          - Validate=false
