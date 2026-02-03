@@ -22,7 +22,7 @@ spec:
       restartPolicy: OnFailure
       containers:
         - name: argocd-cli
-          image: quay.io/argoproj/argocd:v2.10.0
+          image: quay.io/argoproj/argocd:v3.0.10
           env:
             - name: ARGOCD_TOKEN
               valueFrom:
@@ -30,12 +30,12 @@ spec:
                   name: argocd-provisioner-token
                   key: token
             - name: ARGOCD_SERVER
-              value: "argocd-server.argocd-shared.svc.cluster.local"
+              value: "10.0.104.4"
           command:
             - /bin/sh
             - -c
             - |
-              set -e
+              set -ex
               # ArgoCD will replace these tags with the folder name (e.g., vks-cluster01)
               CLUSTER_NAME="{{ .path.basename }}"
               
