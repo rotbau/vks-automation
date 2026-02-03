@@ -27,42 +27,42 @@ labels:
 replacements:
   - source:
       kind: ConfigMap
-      name: vks-cluster02-config
+      name: config-values
       fieldPath: data.CLUSTER_NAME
     targets:
       - select: { kind: Cluster }
         fieldPaths: ["metadata.name"]
   - source:
       kind: ConfigMap
-      name: vks-cluster02-config
+      name: config-values
       fieldPath: data.VSPHERE_NAMESPACE
     targets:
       - select: { kind: Cluster }
         fieldPaths: ["metadata.namespace"]
   - source:
       kind: ConfigMap
-      name: vks-cluster02-config
+      name: config-values
       fieldPath: data.VKS_VERSION
     targets:
       - select: { kind: Cluster }
         fieldPaths: ["spec.topology.version"]
   - source:
       kind: ConfigMap
-      name: vks-cluster02-config
+      name: config-values
       fieldPath: data.VM_CLASS
     targets:
       - select: { kind: Cluster }
         fieldPaths: ["spec.topology.variables.[name=vmClass].value"]
   - source:
       kind: ConfigMap
-      name: vks-cluster02-config
+      name: config-values
       fieldPath: data.STORAGE_CLASS
     targets:
       - select: { kind: Cluster }
         fieldPaths: ["spec.topology.variables.[name=storageClass].value"]
   - source:
       kind: ConfigMap
-      name: vks-cluster02-config
+      name: config-values
       fieldPath: data.CP_REPLICAS
     targets:
       - select:
@@ -71,7 +71,7 @@ replacements:
           - spec.topology.controlPlane.replicas
   - source:
       kind: ConfigMap
-      name: vks-cluster02-config
+      name: config-values
       fieldPath: data.NP1_REPLICAS
     targets:
       - select:
