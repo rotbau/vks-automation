@@ -32,7 +32,7 @@ spec:
         # The Supervisor Cluster API Endpoint
         server: https://10.0.104.2:443
         # Injected from your cluster-info.json file
-        namespace: '{{ .vsphere_namespace }}'
+        namespace: '{{ .vsphere_namespace }}-'
       syncPolicy:
         automated:
           prune: true
