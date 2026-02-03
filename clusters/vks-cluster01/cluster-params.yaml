@@ -1,7 +1,7 @@
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: cluster-values
+  name: vks-cluster1-config
   namespace: test-ns     #vSphere Namespace  
 data:
   CLUSTER_NAME: "vks-cluster01"
