@@ -4,7 +4,6 @@ metadata:
   name: cluster-provisioner
   namespace: argocd-shared
 spec:
-  # Enable Go templating
   goTemplate: true
   goTemplateOptions: ["missingkey=error"]
   generators:
@@ -16,32 +15,28 @@ spec:
   template:
     metadata:
       name: 'cluster-{{ .path.basename | lower }}'
-      # Must be the namespace where ArgoCD is running
       namespace: argocd-shared
     spec:
       project: default
       source:
         repoURL: 'https://github.com/rotbau/vks-automation.git'
         targetRevision: HEAD
-        # This points to the folder containing your kustomization.yaml
         path: 'clusters/{{ .path.basename }}'
-        # add path to avoid name collisions on objects
         kustomize:
-          namePrefix: '{{ .path.basename }}'
+          # ADDED HYPHEN: results in "vks-cluster01-register-job"
+          namePrefix: '{{ .path.basename }}-'
       destination:
-        # The Supervisor Cluster API Endpoint
         server: https://10.0.104.2:443
-        # Injected from your cluster-info.json file
-        namespace: '{{ .vsphere_namespace }}-'
+        # REMOVED TRAILING HYPHEN: results in "workload-clusters-dev"
+        namespace: '{{ .vsphere_namespace }}'
       syncPolicy:
         automated:
           prune: true
           selfHeal: true
         syncOptions:
           - CreateNamespace=false
-          # CAPI resources can be large; skip validation if CRDs are slow to load
           - Validate=false
-# ClusterAPI adds stuff to clusters, if you see frequent out of sync in argo try this
+      # Prevents ArgoCD status from flapping on CAPI status changes
 #      ignoreDifferences:
 #        - group: cluster.x-k8s.io
 #          kind: Cluster
