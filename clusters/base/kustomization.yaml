@@ -3,3 +3,5 @@ kind: Kustomization
 
 resources:
   - vks-3.4.0cc-template.yaml  # Point to your raw CAPI manifest here
+  - argocd-rbac.yaml
+  - registration-job.yaml

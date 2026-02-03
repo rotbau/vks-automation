@@ -1,0 +1,45 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: register-{{ .path.basename }}
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  ttlSecondsAfterFinished: 600 # Auto-delete pod after 10 mins
+  template:
+    spec:
+      serviceAccountName: cluster-registrar
+      containers:
+        - name: argocd-cli
+          image: quay.io/argoproj/argocd:v2.10.0
+          env:
+            - name: ARGOCD_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: argocd-provisioner-token
+                  key: token
+            - name: ARGOCD_SERVER
+              value: "argocd-server.argocd-shared.svc.cluster.local"
+          command:
+            - /bin/sh
+            - -c
+            - |
+              set -e
+              # Wait for Kubeconfig Secret
+              until kubectl get secret {{ .path.basename }}-kubeconfig; do sleep 10; done
+
+              # Wait for IP Address assignment in Kubeconfig
+              until kubectl get secret {{ .path.basename }}-kubeconfig -o jsonpath='{.data.value}' | base64 -d | grep -q "https://[0-9]"; do
+                echo "Waiting for LoadBalancer IP..."
+                sleep 10
+              done
+
+              # Register with ArgoCD
+              argocd login $ARGOCD_SERVER --auth-token $ARGOCD_TOKEN --insecure
+              
+              argocd cluster add $(kubectl config get-contexts -o name | grep {{ .path.basename }}) \
+                --name {{ .path.basename }} \
+                --label cert-manager=enabled \
+                --upsert --yes
+      restartPolicy: OnFailure
