@@ -19,16 +19,22 @@ spec:
       # and use Go's 'base' function or the path helper
       name: 'cluster-{{ index .path "basename" | lower }}'
       namespace: argocd-shared
+template:
+    metadata:
+      # Use the 'base' function on the 'dir' (directory) of the path
+      # This turns "clusters/vks-cluster01/cluster-info.json" -> "vks-cluster01"
+      name: 'cluster-{{ .path | dir | base | lower }}'
+      namespace: argocd-shared
     spec:
       project: default
       source:
         repoURL: 'https://github.com/rotbau/vks-automation.git'
         targetRevision: HEAD
-        path: '{{.path.directory}}'
+        # Use the 'dir' function to get the folder path for Kustomize
+        path: '{{ .path | dir }}'
       destination:
         server: https://10.0.104.2:443
-        # Pulling the variable from your JSON file
-        namespace: '{{.vsphere_namespace}}'
+        namespace: '{{ .vsphere_namespace }}'
       syncPolicy:
         automated:
           prune: true
