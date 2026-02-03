@@ -1,15 +1,25 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: register-{{ .path.basename }}
+  # Static name: Kustomize will prefix this with your cluster name 
+  # (e.g. vks-cluster01-register-cluster) so it is unique.
+  name: register-cluster
   annotations:
+    # This ensures the job runs AFTER the cluster manifests are applied
     argocd.argoproj.io/hook: PostSync
+    # This cleans up the previous job pod before a new one starts
     argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
 spec:
-  ttlSecondsAfterFinished: 600 # Auto-delete pod after 10 mins
+  # Automatically deletes the Job and Pod 10 minutes after it finishes
+  ttlSecondsAfterFinished: 600
   template:
+    metadata:
+      labels:
+        app: register-job
     spec:
+      # Kustomize will automatically prefix this to match the SA we created
       serviceAccountName: cluster-registrar
+      restartPolicy: OnFailure
       containers:
         - name: argocd-cli
           image: quay.io/argoproj/argocd:v2.10.0
@@ -26,20 +36,31 @@ spec:
             - -c
             - |
               set -e
-              # Wait for Kubeconfig Secret
-              until kubectl get secret {{ .path.basename }}-kubeconfig; do sleep 10; done
+              # ArgoCD will replace these tags with the folder name (e.g., vks-cluster01)
+              CLUSTER_NAME="{{ .path.basename }}"
+              
+              echo "Starting registration for: ${CLUSTER_NAME}"
 
-              # Wait for IP Address assignment in Kubeconfig
-              until kubectl get secret {{ .path.basename }}-kubeconfig -o jsonpath='{.data.value}' | base64 -d | grep -q "https://[0-9]"; do
-                echo "Waiting for LoadBalancer IP..."
+              # 1. Wait for the Supervisor to generate the VKS Kubeconfig Secret
+              echo "Waiting for secret: ${CLUSTER_NAME}-kubeconfig..."
+              until kubectl get secret ${CLUSTER_NAME}-kubeconfig; do 
                 sleep 10
               done
 
-              # Register with ArgoCD
+              # 2. Wait until that Secret actually contains a LoadBalancer IP
+              echo "Waiting for API Endpoint IP assignment..."
+              until kubectl get secret ${CLUSTER_NAME}-kubeconfig -o jsonpath='{.data.value}' | base64 -d | grep -q "https://[0-9]"; do
+                sleep 10
+              done
+
+              # 3. Use the token to log in to the local ArgoCD Server
+              echo "Logging into ArgoCD..."
               argocd login $ARGOCD_SERVER --auth-token $ARGOCD_TOKEN --insecure
-              
-              argocd cluster add $(kubectl config get-contexts -o name | grep {{ .path.basename }}) \
-                --name {{ .path.basename }} \
+
+              # 4. Extract the context from the secret and add it to ArgoCD
+              # --upsert ensures we update the cluster if it already exists
+              echo "Adding cluster to ArgoCD inventory..."
+              argocd cluster add $(kubectl config get-contexts -o name | grep ${CLUSTER_NAME}) \
+                --name ${CLUSTER_NAME} \
                 --label cert-manager=enabled \
                 --upsert --yes
-      restartPolicy: OnFailure
