@@ -12,7 +12,7 @@ spec:
           - path: "clusters/*/cluster-info.json"
   template:
     metadata:
-      name: 'cluster-{{path.basename(1)}}'
+      name: 'cluster-{{path.basename(0) | lower}}'
       namespace: argocd-shared
     spec:
       project: default
