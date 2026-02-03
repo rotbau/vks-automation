@@ -6,7 +6,7 @@ metadata:
 data:
   CLUSTER_NAME: "vks-cluster01"
   VSPHERE_NAMESPACE: "test-ns"
-  VKS_VERSION: "v1.33.3---vmware.1-fips-vkr.1"
+  VKS_VERSION: "v1.34.2---vmware.2-vkr.2"
   CP_REPLICAS: "1"
   NP1_REPLICAS: "1"
   VM_CLASS: "best-effort-medium"
