@@ -14,11 +14,14 @@ spec:
     spec:
       serviceAccountName: cluster-registrar
       restartPolicy: OnFailure
+      # This ensures the container can write to /tmp even in a restricted environment
+      securityContext:
+        runAsUser: 999
+        fsGroup: 999
       containers:
         - name: argocd-cli
           image: quay.io/argoproj/argocd:v3.0.10
           env:
-            # We inject the name here. This is much more reliable than script-tagging.
             - name: TARGET_CLUSTER_NAME
               value: "{{ .path.basename }}"
             - name: ARGOCD_TOKEN
@@ -32,40 +35,53 @@ spec:
             - /bin/bash
             - -c
             - |
-              set -ex # 'x' will show us if TARGET_CLUSTER_NAME is actually set
+              # Use /tmp as our workspace because it is usually writable
+              cd /tmp
               
-              # 1. Handle missing kubectl
+              echo "Checking for kubectl..."
               if ! command -v kubectl &> /dev/null; then
-                  echo "Downloading kubectl..."
+                  echo "Downloading kubectl to /tmp/kubectl..."
+                  # Use -k to ignore SSL if your corporate proxy is finicky
                   curl -sLO "https://dl.k8s.io/release/v1.28.0/bin/linux/amd64/kubectl"
                   chmod +x kubectl
-                  mv kubectl /tmp/kubectl
-                  export PATH=$PATH:/tmp
               fi
 
-              echo "Registering: ${TARGET_CLUSTER_NAME}"
+              # Define an alias for the local kubectl so we don't rely on PATH
+              K=" /tmp/kubectl "
 
-              # 2. Wait for Secret (using the ENV variable now)
-              until kubectl get secret "${TARGET_CLUSTER_NAME}-kubeconfig"; do 
+              echo "Targeting Cluster: ${TARGET_CLUSTER_NAME}"
+
+              # 1. Wait for Secret
+              until $K get secret "${TARGET_CLUSTER_NAME}-kubeconfig"; do 
                 echo "Waiting for secret ${TARGET_CLUSTER_NAME}-kubeconfig..."
                 sleep 10
               done
 
-              # 3. Wait for IP assignment
-              until kubectl get secret "${TARGET_CLUSTER_NAME}-kubeconfig" -o jsonpath='{.data.value}' | base64 -d | grep -q "https://[0-9]"; do
+              # 2. Wait for IP assignment
+              until $K get secret "${TARGET_CLUSTER_NAME}-kubeconfig" -o jsonpath='{.data.value}' | base64 -d | grep -q "https://[0-9]"; do
                 echo "Waiting for IP assignment in secret..."
                 sleep 10
               done
 
+              # 3. Get the Kubeconfig for the target cluster
+              # VKS secrets contain the full kubeconfig in the 'value' field
+              $K get secret "${TARGET_CLUSTER_NAME}-kubeconfig" -o jsonpath='{.data.value}' | base64 -d > /tmp/target-kubeconfig
+              export KUBECONFIG=/tmp/target-kubeconfig
+
               # 4. ArgoCD Registration
+              echo "Logging into ArgoCD..."
               argocd login "$ARGOCD_SERVER" --auth-token "$ARGOCD_TOKEN" --insecure
               
-              # We use a wildcard grep to find the context name inside the secret's kubeconfig
-              CONTEXT=$(kubectl config get-contexts -o name | grep "${TARGET_CLUSTER_NAME}" || true)
+              # Extract the actual context name from the downloaded kubeconfig
+              CONTEXT=$($K config get-contexts -o name | grep "${TARGET_CLUSTER_NAME}" || true)
               
               if [ -z "$CONTEXT" ]; then
-                echo "Could not find context for ${TARGET_CLUSTER_NAME}"
+                echo "ERROR: Could not find context for ${TARGET_CLUSTER_NAME} in secret"
                 exit 1
               fi
 
-              argocd cluster add "$CONTEXT" --name "${TARGET_CLUSTER_NAME}" --label cert-manager=enabled --upsert --yes
+              echo "Registering cluster ${TARGET_CLUSTER_NAME} using context ${CONTEXT}..."
+              argocd cluster add "$CONTEXT" \
+                --name "${TARGET_CLUSTER_NAME}" \
+                --label cert-manager=enabled \
+                --upsert --yes
