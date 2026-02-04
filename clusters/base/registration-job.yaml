@@ -18,7 +18,7 @@ spec:
         app: register-job
     spec:
       # This ServiceAccount must have 'get' and 'list' permissions for Secrets on the Supervisor
-      serviceAccountName: "{{ .path.basename }}-cluster-registrar"
+      serviceAccountName: "cluster-registrar"
       restartPolicy: OnFailure
       securityContext:
         # Matches the 'argo' user we created in the Dockerfile
