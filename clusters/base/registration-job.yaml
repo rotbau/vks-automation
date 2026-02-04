@@ -82,7 +82,6 @@ spec:
                 --insecure \
                 --grpc-web \
                 --upsert \
-                --yes \
-                --overwrite
+                --yes
 
               echo "SUCCESS: ${TARGET_CLUSTER_NAME} is now managed by ArgoCD."
