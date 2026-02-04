@@ -32,7 +32,7 @@ spec:
                   name: argocd-provisioner-token
                   key: token
             - name: ARGOCD_SERVER
-              value: "10.0.104.4:443"
+              value: "10.0.104.4"
 #              value: "argocd-server.argocd-shared.svc.cluster.local"
           command:
             - /bin/bash
@@ -58,6 +58,7 @@ spec:
               export KUBECONFIG=/tmp/vks.kubeconfig
 
               # 3. ArgoCD Registration
+              curl -vk https://${ARGOCD_SERVER}
               echo "Logging into ArgoCD..."
               argocd login "$ARGOCD_SERVER" \
                 --auth-token "$ARGOCD_TOKEN" \
