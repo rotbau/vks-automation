@@ -55,6 +55,7 @@ spec:
               kubectl get secret "${TARGET_CLUSTER_NAME}-kubeconfig" -o jsonpath='{.data.value}' | base64 -d > /tmp/vks.kubeconfig
               export KUBECONFIG=/tmp/vks.kubeconfig
               CONTEXT=$(kubectl config get-contexts -o name | head -n 1)
+              kubectl config use-context "$CONTEXT"
 
               # 3. Token & Connectivity Pre-Check
               echo "Step 3: Validating ArgoCD Token and Connectivity..."
@@ -81,6 +82,7 @@ spec:
                 --insecure \
                 --grpc-web \
                 --upsert \
-                --yes
+                --yes \
+                --overwrite
 
               echo "SUCCESS: ${TARGET_CLUSTER_NAME} is now managed by ArgoCD."
