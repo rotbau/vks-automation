@@ -25,6 +25,9 @@ spec:
         kustomize:
           # ADDED HYPHEN: results in "vks-cluster01-register-job"
           namePrefix: '{{ .path.basename }}-'
+          # This makes the cluster name available as a label on every resource
+          commonLabels:
+            cluster-name: '{{ .path.basename }}'
       destination:
         server: https://10.0.104.2:443
         # REMOVED TRAILING HYPHEN: results in "workload-clusters-dev"
