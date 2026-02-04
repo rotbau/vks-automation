@@ -1,7 +1,6 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
-  # Kustomize adds the namePrefix here
   name: register-cluster
   annotations:
     argocd.argoproj.io/hook: PostSync
@@ -13,7 +12,6 @@ spec:
       labels:
         app: register-job
     spec:
-      # No prefix here; Kustomize handles it based on your kustomization.yaml
       serviceAccountName: cluster-registrar
       restartPolicy: OnFailure
       securityContext:
@@ -24,7 +22,6 @@ spec:
           image: harbor.vdoubleb.com/argocd/argo-tools:v1
           imagePullPolicy: Always
           env:
-            # This pulls the 'cluster-name' label you added in the AppSet
             - name: TARGET_CLUSTER_NAME
               valueFrom:
                 fieldRef:
@@ -35,45 +32,40 @@ spec:
                   name: argocd-provisioner-token
                   key: token
             - name: ARGOCD_SERVER
-              value: "10.0.104.4"
+              value: "argocd-server.argocd-shared.svc.cluster.local"
           command:
             - /bin/bash
             - -c
             - |
               set -eo pipefail
               
-              # Use the bash variable $TARGET_CLUSTER_NAME
-              echo "Starting registration process for: ${TARGET_CLUSTER_NAME}"
+              echo "Target Cluster: ${TARGET_CLUSTER_NAME}"
 
-              # 1. Wait for the Kubeconfig Secret
-              until kubectl get secret "${TARGET_CLUSTER_NAME}-kubeconfig" &> /dev/null; do
-                echo "Waiting for secret ${TARGET_CLUSTER_NAME}-kubeconfig..."
+              # 1. Wait for the LoadBalancer Service to get an External IP
+              echo "Waiting for LoadBalancer IP on service: ${TARGET_CLUSTER_NAME}..."
+              until kubectl get svc "${TARGET_CLUSTER_NAME}" -o jsonpath='{.status.loadBalancer.ingress[0].ip}' | grep -E '[0-9]' > /dev/null; do
+                echo "Service IP still pending..."
                 sleep 15
               done
 
-              # 2. Wait for the API Endpoint IP
-              echo "Checking for API Server endpoint in secret..."
-              until kubectl get secret "${TARGET_CLUSTER_NAME}-kubeconfig" -o jsonpath='{.data.value}' | base64 -d | grep -q "server: https://"; do
-                echo "API IP not yet assigned by vSphere. Retrying in 15s..."
-                sleep 15
-              done
+              LB_IP=$(kubectl get svc "${TARGET_CLUSTER_NAME}" -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
+              echo "Service IP Assigned: ${LB_IP}"
 
-              # 3. Extract Kubeconfig
+              # 2. Extract the Kubeconfig (Now we know it's ready)
+              echo "Extracting Kubeconfig..."
               kubectl get secret "${TARGET_CLUSTER_NAME}-kubeconfig" -o jsonpath='{.data.value}' | base64 -d > /tmp/vks.kubeconfig
               export KUBECONFIG=/tmp/vks.kubeconfig
 
-              # 4. ArgoCD Registration
-              echo "Logging into ArgoCD at ${ARGOCD_SERVER}..."
+              # 3. ArgoCD Registration
+              echo "Logging into ArgoCD..."
               argocd login "$ARGOCD_SERVER" --auth-token "$ARGOCD_TOKEN" --insecure
 
-              # 5. Determine context
               CONTEXT=$(kubectl config get-contexts -o name | head -n 1)
-
-              # 6. Add cluster
-              echo "Registering cluster ${TARGET_CLUSTER_NAME} using context ${CONTEXT}..."
+              
+              echo "Registering ${TARGET_CLUSTER_NAME} with ArgoCD..."
               argocd cluster add "$CONTEXT" \
                 --name "${TARGET_CLUSTER_NAME}" \
                 --label cert-manager=enabled \
                 --upsert --yes
 
-              echo "Registration successful!"
+              echo "Cluster ${TARGET_CLUSTER_NAME} successfully registered!"
