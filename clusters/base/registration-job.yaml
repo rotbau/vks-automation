@@ -38,11 +38,10 @@ spec:
             - -c
             - |
               set -eo pipefail
-              echo "Debug mode enabled. Container will sleep for 24h."
               
               echo "--- Starting Cluster Registration: ${TARGET_CLUSTER_NAME} ---"
 
-              # 1. Wait for LoadBalancer IP to be active on the VKS Service
+              # Wait for LoadBalancer IP to be active on the VKS Service
               echo "Step 1: Checking LoadBalancer status for ${TARGET_CLUSTER_NAME}..."
               until kubectl get svc "${TARGET_CLUSTER_NAME}" -o jsonpath='{.status.loadBalancer.ingress[0].ip}' | grep -E '[0-9]' > /dev/null; do
                 echo "Waiting for LoadBalancer IP... (Checking SVC status)"
@@ -51,18 +50,14 @@ spec:
               LB_IP=$(kubectl get svc "${TARGET_CLUSTER_NAME}" -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
               echo "Success: Found Cluster IP ${LB_IP}"
 
-              # 2. Prepare Kubeconfig
+              # Prepare Kubeconfig
               echo "Step 2: Extracting Kubeconfig from Secret..."
               kubectl get secret "${TARGET_CLUSTER_NAME}-kubeconfig" -o jsonpath='{.data.value}' | base64 -d > /tmp/vks.kubeconfig
               export KUBECONFIG=/tmp/vks.kubeconfig
               CONTEXT=$(kubectl config get-contexts -o name | head -n 1)
               kubectl config use-context "$CONTEXT"
 
-              echo "--- STAGING COMPLETE ---"
-              echo "Pod is now sleeping for 24 hours. Use 'kubectl exec' to enter."
-              sleep 86400
-
-              # 3. Token & Connectivity Pre-Check
+              # Token & Connectivity Pre-Check
               echo "Step 3: Validating ArgoCD Token and Connectivity..."
               # This curl tests both the network path AND the token validity
               HTTP_CODE=$(curl -sk -o /dev/null -w "%{http_code}" -H "Authorization: Bearer ${ARGOCD_TOKEN}" https://${ARGOCD_SERVER}/api/v1/clusters || echo "000")
@@ -77,7 +72,7 @@ spec:
                 exit 1
               fi
 
-              # 4. Register Cluster
+              # Register Cluster
               # We pass the server and token directly to 'cluster add' to avoid 'login' session issues.
               echo "Step 4: Adding cluster to ArgoCD via gRPC-Web..."
               argocd cluster add "$CONTEXT" \
