@@ -38,6 +38,8 @@ spec:
             - -c
             - |
               set -eo pipefail
+              echo "Debug mode enabled. Container will sleep for 24h."
+              sleep 86400
               
               echo "--- Starting Cluster Registration: ${TARGET_CLUSTER_NAME} ---"
 
