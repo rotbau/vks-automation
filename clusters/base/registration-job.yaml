@@ -3,7 +3,6 @@ kind: Job
 metadata:
   # The name is static; Kustomize will prefix it (e.g., vks-cluster01-register-cluster)
   name: register-cluster
-  namespace: argocd-shared
   annotations:
     # Runs after the cluster manifests are successfully applied to the Supervisor
     argocd.argoproj.io/hook: PostSync
