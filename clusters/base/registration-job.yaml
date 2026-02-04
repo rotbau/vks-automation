@@ -39,7 +39,6 @@ spec:
             - |
               set -eo pipefail
               echo "Debug mode enabled. Container will sleep for 24h."
-              sleep 86400
               
               echo "--- Starting Cluster Registration: ${TARGET_CLUSTER_NAME} ---"
 
@@ -58,6 +57,10 @@ spec:
               export KUBECONFIG=/tmp/vks.kubeconfig
               CONTEXT=$(kubectl config get-contexts -o name | head -n 1)
               kubectl config use-context "$CONTEXT"
+
+              echo "--- STAGING COMPLETE ---"
+              echo "Pod is now sleeping for 24 hours. Use 'kubectl exec' to enter."
+              sleep 86400
 
               # 3. Token & Connectivity Pre-Check
               echo "Step 3: Validating ArgoCD Token and Connectivity..."
