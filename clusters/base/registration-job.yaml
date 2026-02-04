@@ -32,7 +32,7 @@ spec:
                   name: argocd-provisioner-token
                   key: token
             - name: ARGOCD_SERVER
-              value: "10.0.104.4:443"
+              value: "https://10.0.104.4:443"
 #              value: "argocd-server.argocd-shared.svc.cluster.local"
           command:
             - /bin/bash
