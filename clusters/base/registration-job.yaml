@@ -19,7 +19,7 @@ spec:
         fsGroup: 999
       containers:
         - name: argocd-cli
-          image: quay.io/argoproj/argocd:v2.10.0
+          image: quay.io/argoproj/argocd:v3.0.10
           env:
             - name: TARGET_CLUSTER_NAME
               value: "{{ .path.basename }}"
@@ -34,49 +34,43 @@ spec:
             - /bin/bash
             - -c
             - |
-              # Trace execution for debugging
-              set -ex 
+              set -ex
               
-              # Use /tmp for all operations (it is writable by UID 999)
+              # Use /tmp as our home base
               cd /tmp
               
-              # 1. Download kubectl if not present
-              if ! [ -f ./kubectl ]; then
-                  echo "Downloading kubectl binary..."
-                  curl -sLO "https://dl.k8s.io/release/v1.28.0/bin/linux/amd64/kubectl"
-                  chmod +x ./kubectl
-              fi
+              # 1. Download kubectl with a specific version
+              echo "Downloading kubectl..."
+              curl -sLO "https://dl.k8s.io/release/v1.28.0/bin/linux/amd64/kubectl"
+              chmod +x ./kubectl
               
-              # Set alias to ensure we use our local binary
-              K="./kubectl"
+              # 2. Define an absolute variable for the binary
+              # We will use $K everywhere to avoid 'command not found'
+              K="/tmp/kubectl"
 
-              echo "--- Target Cluster: ${TARGET_CLUSTER_NAME} ---"
+              echo "Registering: ${TARGET_CLUSTER_NAME}"
 
-              # 2. Wait for VKS Kubeconfig Secret to appear in Supervisor
-              # Note: We use the Job's default SA to look at Supervisor secrets
+              # 3. Wait for the Secret - Use the variable $K!
               until $K get secret "${TARGET_CLUSTER_NAME}-kubeconfig"; do 
                 echo "Waiting for secret ${TARGET_CLUSTER_NAME}-kubeconfig..."
                 sleep 15
               done
 
-              # 3. Wait for the API endpoint IP to be populated inside the secret
-              echo "Checking for API endpoint IP..."
+              # 4. Wait for IP - Use the variable $K!
               until $K get secret "${TARGET_CLUSTER_NAME}-kubeconfig" -o jsonpath='{.data.value}' | base64 -d | grep -q "https://[0-9]"; do
-                echo "IP address not yet assigned by vSphere..."
+                echo "Waiting for IP assignment..."
                 sleep 15
               done
 
-              # 4. Extract the Kubeconfig to a local file
-              # This allows 'argocd cluster add' to read the remote credentials
+              # 5. Extract Kubeconfig for the Add-on Cluster
               $K get secret "${TARGET_CLUSTER_NAME}-kubeconfig" -o jsonpath='{.data.value}' | base64 -d > /tmp/target.kubeconfig
               export KUBECONFIG=/tmp/target.kubeconfig
 
-              # 5. Perform the ArgoCD registration
-              echo "Logging into ArgoCD server at ${ARGOCD_SERVER}..."
+              # 6. ArgoCD Registration
+              echo "Logging into ArgoCD..."
               argocd login "$ARGOCD_SERVER" --auth-token "$ARGOCD_TOKEN" --insecure
-
-              # Find the correct context name from the extracted kubeconfig
-              # VKS contexts usually look like '10.x.x.x' or the cluster name
+              
+              # Get context using the local binary variable
               CONTEXT=$($K config get-contexts -o name | head -n 1)
 
               echo "Registering cluster ${TARGET_CLUSTER_NAME} using context ${CONTEXT}..."
