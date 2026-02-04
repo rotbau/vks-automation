@@ -4,10 +4,10 @@ metadata:
   name: config-values
   namespace: test-ns     #vSphere Namespace  
 data:
-  CLUSTER_NAME: "vks-cluster01"
+  CLUSTER_NAME: "vks-cluster02"
   VSPHERE_NAMESPACE: "test-ns"
-  VKS_VERSION: "v1.34.2---vmware.2-vkr.2"
+  VKS_VERSION: "v1.32.7---vmware.3-fips-vkr.1"
   CP_REPLICAS: "1"
-  NP1_REPLICAS: "2"
+  NP1_REPLICAS: "1"
   VM_CLASS: "best-effort-medium"
   STORAGE_CLASS: "vsan-default-storage-policy"
