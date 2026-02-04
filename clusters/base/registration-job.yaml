@@ -62,8 +62,7 @@ spec:
               argocd login "$ARGOCD_SERVER" \
                 --auth-token "$ARGOCD_TOKEN" \
                 --insecure \
-                --grpc-web \
-                --log-level debug
+                --grpc-web
 
               CONTEXT=$(kubectl config get-contexts -o name | head -n 1)
               
