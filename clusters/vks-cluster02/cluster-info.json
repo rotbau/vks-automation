@@ -1,0 +1,4 @@
+{
+  "vsphere_namespace": "test-ns",
+  "cert_manager_status": "enabled"
+}
