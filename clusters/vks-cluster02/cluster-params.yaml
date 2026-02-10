@@ -9,5 +9,5 @@ data:
   VKS_VERSION: "v1.32.7---vmware.3-fips-vkr.1"
   CP_REPLICAS: "1"
   NP1_REPLICAS: "2"
-  VM_CLASS: "best-effort-medium"
+  VM_CLASS: "best-effort-large"
   STORAGE_CLASS: "vsan-default-storage-policy"
