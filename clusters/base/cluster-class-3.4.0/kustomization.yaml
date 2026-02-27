@@ -2,5 +2,5 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
 resources:
-  - ../                            # Runs the rbac and registration jobs
-  - vks-3.4.0cc-template.yaml      # Clusterclass template
+  - ../common                           # Runs common objects
+  - vks-3.4.0cc-template.yaml           # Clusterclass template
