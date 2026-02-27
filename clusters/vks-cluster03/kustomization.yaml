@@ -25,12 +25,6 @@ labels:
 # Using replacements for the strings
 replacements:
   - source:
-      kind: Cluster
-      fieldPath: metadata.annotations.vks.\.vmware\.com/target-ns
-    targets:
-      - select: { kind: Cluster }
-        fieldPaths: ["metadata.namespace"]
-  - source:
       kind: ConfigMap
       name: config-values
       fieldPath: data.CLUSTER_NAME
