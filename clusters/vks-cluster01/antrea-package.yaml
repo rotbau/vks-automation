@@ -1,7 +1,7 @@
 apiVersion: cni.tanzu.vmware.com/v1alpha1
 kind: AntreaConfig
 metadata:
- name: vks-cluster01-antrea-package #prefix required
+ name: antrea-package #prefix will be filled by kustomize using namePrefix
  namespace: test-ns
 annotations:
   argocd.argoproj.io/sync-wave: "-1" # Secrets go in Wave -1
