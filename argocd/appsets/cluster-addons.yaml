@@ -21,7 +21,7 @@ spec:
                 - path: "addons/cert-manager"
     # IMPORTANT: If a cluster is offline or API is slow, 
     # check again every 30 seconds instead of the default 3 minutes.
-    requeueAfterSeconds: 30 
+      requeueAfterSeconds: 30 
   template:
     metadata:
       name: '{{.name}}-cert-manager'

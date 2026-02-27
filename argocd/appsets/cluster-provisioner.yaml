@@ -16,6 +16,10 @@ spec:
     metadata:
       name: 'cluster-{{ .path.basename | lower }}'
       namespace: argocd-shared
+      labels:
+        cluster-name: '{{ .path.basename }}'
+      finalizers:
+        - resources-finalizer.argocd.argoproj.io
     spec:
       project: default
       source:
@@ -23,14 +27,13 @@ spec:
         targetRevision: HEAD
         path: 'clusters/{{ .path.basename }}'
         kustomize:
-          # ADDED HYPHEN: results in "vks-cluster01-register-job"
           namePrefix: '{{ .path.basename }}-'
-          # This makes the cluster name available as a label on every resource
           commonLabels:
             cluster-name: '{{ .path.basename }}'
+          commonAnnotations:
+            vks.vmware.com/target-ns: '{{ .vsphere_namespace }}'
       destination:
         server: https://10.0.104.2:443
-        # REMOVED TRAILING HYPHEN: results in "workload-clusters-dev"
         namespace: '{{ .vsphere_namespace }}'
       syncPolicy:
         automated:
@@ -39,9 +42,3 @@ spec:
         syncOptions:
           - CreateNamespace=false
           - Validate=false
-      # Prevents ArgoCD status from flapping on CAPI status changes
-#      ignoreDifferences:
-#        - group: cluster.x-k8s.io
-#          kind: Cluster
-#          jsonPointers:
-#            - /status
