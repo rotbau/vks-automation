@@ -4,3 +4,4 @@ kind: Kustomization
 resources:
   - argocd-rbac.yaml
   - registration-job.yaml
+  - unregister-job.yaml
