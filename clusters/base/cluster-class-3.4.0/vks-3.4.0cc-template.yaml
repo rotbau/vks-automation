@@ -6,6 +6,8 @@ metadata:
   name: vks-3.4.0-template
   #kubernetes namespace for the cluster; string
   namespace: template-ns
+  annotations:
+    vks.vmware.com/target-ns: "pending"
   labels:
     type: argo-managed
 #define the desired state of cluster
