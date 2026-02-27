@@ -1,0 +1,81 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../base/cluster-class-3.4.0
+  - antrea-package.yaml
+  - cluster-params.yaml
+
+labels:
+  - includeSelectors: true
+    pairs:
+      cert-manager: "true"
+      istio: "true"
+
+# Using patches for the integers
+#patches:
+#  - target:
+#      kind: Cluster
+#    patch: |-
+#      - op: replace
+#        path: /spec/topology/controlPlane/replicas
+#        value: 3
+#      - op: replace
+#        path: /spec/topology/workers/machineDeployments/0/replicas
+#        value: 5
+
+# Using replacements for the strings
+replacements:
+  - source:
+      kind: ConfigMap
+      name: config-values
+      fieldPath: data.CLUSTER_NAME
+    targets:
+      - select: { kind: Cluster }
+        fieldPaths: ["metadata.name"]
+  - source:
+      kind: ConfigMap
+      name: config-values
+      fieldPath: data.VSPHERE_NAMESPACE
+    targets:
+      - select: { kind: Cluster }
+        fieldPaths: ["metadata.namespace"]
+  - source:
+      kind: ConfigMap
+      name: config-values
+      fieldPath: data.VKS_VERSION
+    targets:
+      - select: { kind: Cluster }
+        fieldPaths: ["spec.topology.version"]
+  - source:
+      kind: ConfigMap
+      name: config-values
+      fieldPath: data.VM_CLASS
+    targets:
+      - select: { kind: Cluster }
+        fieldPaths: ["spec.topology.variables.[name=vmClass].value"]
+  - source:
+      kind: ConfigMap
+      name: config-values
+      fieldPath: data.STORAGE_CLASS
+    targets:
+      - select: { kind: Cluster }
+        fieldPaths: ["spec.topology.variables.[name=storageClass].value"]
+  - source:
+      kind: ConfigMap
+      name: config-values
+      fieldPath: data.CP_REPLICAS
+    targets:
+      - select:
+          kind: Cluster
+        fieldPaths:
+          - spec.topology.controlPlane.replicas
+  - source:
+      kind: ConfigMap
+      name: config-values
+      fieldPath: data.NP1_REPLICAS
+    targets:
+      - select:
+          kind: Cluster
+        fieldPaths:
+          - spec.topology.workers.machineDeployments.0.replicas
