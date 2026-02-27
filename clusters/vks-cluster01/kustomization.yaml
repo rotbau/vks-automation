@@ -33,10 +33,6 @@ replacements:
     targets:
       - select: { kind: Cluster }
         fieldPaths: ["metadata.name"]
-  - source:
-      kind: ConfigMap
-      name: config-values
-      fieldPath: data.VSPHERE_NAMESPACE
     targets:
       - select: { kind: Cluster }
         fieldPaths: ["metadata.namespace"]
