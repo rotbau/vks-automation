@@ -26,7 +26,7 @@ labels:
 replacements:
   - source:
       kind: Cluster
-      fieldPath: metadata.annotations.[vks.vmware.com/target-ns]
+      fieldPath: metadata.annotations.vks.\.vmware\.com/target-ns
     targets:
       - select: { kind: Cluster }
         fieldPaths: ["metadata.namespace"]
