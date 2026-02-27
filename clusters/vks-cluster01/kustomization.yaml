@@ -33,9 +33,6 @@ replacements:
     targets:
       - select: { kind: Cluster }
         fieldPaths: ["metadata.name"]
-    targets:
-      - select: { kind: Cluster }
-        fieldPaths: ["metadata.namespace"]
   - source:
       kind: ConfigMap
       name: config-values
