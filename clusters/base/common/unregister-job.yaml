@@ -4,7 +4,7 @@ metadata:
   name: unregister-cluster
   annotations:
     argocd.argoproj.io/hook: PreDelete
-    argocd.argoproj.io/hook-delete-policy: HookSucceeded
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation, HookSucceeded
 spec:
   template:
     metadata:
@@ -38,4 +38,5 @@ spec:
                 --auth-token "${ARGOCD_TOKEN}" \
                 --insecure \
                 --grpc-web \
+                --force || true \
                 --yes || echo "Cluster already gone from ArgoCD"
