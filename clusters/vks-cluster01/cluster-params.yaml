@@ -5,7 +5,7 @@ metadata:
   namespace: test-ns     #vSphere Namespace  
 data:
   CLUSTER_NAME: "vks-cluster01"
-  VKS_VERSION: "v1.35.0+vmware.2-vkr.4"
+  VKS_VERSION: "v1.35.0---vmware.2-vkr.4"
   CP_REPLICAS: "1"
   NP1_REPLICAS: "2"
   VM_CLASS: "best-effort-medium"
