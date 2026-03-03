@@ -4,7 +4,8 @@ kind: Cluster
 metadata:
   #user-defined name of the cluster; string
   name: vks-3.6.0-template
-  #kubernetes namespace for the cluster; string
+  labels:
+    type: argo-managed
 #define the desired state of cluster
 spec:
   #specify the cluster network; required, there is no default
