@@ -1,5 +1,5 @@
 {
   "vsphere_namespace": "test-ns",
-  "cluster_class": "cluster-class-3.4.0",
+  "cluster_class": "cluster-class-3.6.0",
   "cert_manager_status": "enabled"
 }
