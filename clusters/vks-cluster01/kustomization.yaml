@@ -33,8 +33,9 @@ patches:
     patch: |-
       - op: remove
         path: /metadata/annotations
-
-
+# v1beta2 requires the link to the trk
+commonLabels:
+  run.tanzu.vmware.com/tkr: v1.35.0---vmware.2-vkr.4
 
 # Using replacements for the strings
 replacements:
