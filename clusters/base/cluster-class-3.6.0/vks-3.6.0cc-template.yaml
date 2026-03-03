@@ -26,6 +26,7 @@ spec:
   topology:
     #name of the ClusterClass object to derive the topology
     class: builtin-generic-v3.6.0
+    classNamespace: vmware-system-vks-public
     #kubernetes version of the cluster; format is TKR NAME
     version: v1.35
     #describe the cluster control plane
