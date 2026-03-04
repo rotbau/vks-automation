@@ -3,7 +3,6 @@ kind: Job
 metadata:
   # The namePrefix from ApplicationSet will make this unique (e.g., vks-cluster01-register-cluster)
   name: register-cluster
-  namespace: "{{ .vsphere_namespace }}"
   annotations:
     argocd.argoproj.io/hook: PostSync
     argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
