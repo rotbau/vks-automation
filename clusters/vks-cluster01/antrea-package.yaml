@@ -1,0 +1,44 @@
+apiVersion: cni.tanzu.vmware.com/v1alpha1
+kind: AntreaConfig
+metadata:
+ name: antrea-package #prefix will be filled by kustomize using namePrefix
+ namespace: test-ns
+spec:
+  Antrea:
+    Config:
+      Default MTU:
+      Disable TX Checksum Offload:  false
+      Disable Udp Tunnel Offload:   false
+      Dns Server Override:
+      Enable Bridging Mode:         false
+      Enable Usage Reporting:       false
+      Feature Gates:
+        Antrea IPAM:           false
+        Antrea Policy:         true
+        Antrea Proxy:          true
+        Antrea Traceflow:      true
+        Egress:                true
+        Endpoint Slice:        false
+        Flow Exporter:         false
+        Multicast:             false
+        Multicluster:          false
+        Network Policy Stats:  false
+        Node Port Local:       true
+        Secondary Network:     false
+        Service External IP:   false
+        Topology Aware Hints:  false
+        Traffic Control:       false
+      No SNAT:                 false
+      Tls Cipher Suites:       TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256,TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384,TLS_RSA_WITH_AES_256_GCM_SHA384
+      Traffic Encap Mode:      encap
+      Tunnel Csum:             false
+      Tunnel Port:             0
+    Windows:
+      Config:
+        Tls Cipher Suites:  TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256,TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384,TLS_RSA_WITH_AES_256_GCM_SHA384
+  Antrea IPFIX:
+  Antrea NSX:
+    Config:
+      Ccp Adapter Conf:
+      Mp Adapter Conf:
+    Enable:  true
