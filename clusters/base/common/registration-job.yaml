@@ -2,7 +2,6 @@ apiVersion: batch/v1
 kind: Job
 metadata:
   name: register-cluster
-  # NO NAMESPACE HERE - let the ApplicationSet/Kustomize inject it
   annotations:
     argocd.argoproj.io/hook: PostSync
     argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
@@ -11,7 +10,6 @@ spec:
   template:
     metadata:
       labels:
-        # Quote these to prevent Kustomize 'Invalid Map Key' errors
         cluster-name: "{{ .path.basename }}"
     spec:
       serviceAccountName: cluster-registrar
@@ -25,7 +23,6 @@ spec:
           imagePullPolicy: Always
           env:
             - name: TARGET_CLUSTER_NAME
-              # Direct injection ensures the script knows the cluster name immediately
               value: "{{ .path.basename }}"
             - name: ARGOCD_TOKEN
               valueFrom:
