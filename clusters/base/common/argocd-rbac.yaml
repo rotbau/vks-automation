@@ -34,7 +34,7 @@ subjects:
   - kind: ServiceAccount
     name: cluster-registrar
     # Dynamically targets the vSphere namespace from the ApplicationSet
-    namespace: {{ .vsphere_namespace }}
+    namespace: '{{ .vsphere_namespace }}'
 roleRef:
   kind: Role
   # Points to the Role you applied manually to 'argocd-shared'
