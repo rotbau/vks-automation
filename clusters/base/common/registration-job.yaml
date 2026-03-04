@@ -2,6 +2,7 @@ apiVersion: batch/v1
 kind: Job
 metadata:
   name: register-cluster
+  # namespace: removed; let ApplicationSet/Kustomize inject it
   annotations:
     argocd.argoproj.io/hook: PostSync
     argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
@@ -10,6 +11,7 @@ spec:
   template:
     metadata:
       labels:
+        # Quotes prevent Kustomize from failing during the initial build
         cluster-name: "{{ .path.basename }}"
     spec:
       serviceAccountName: cluster-registrar
@@ -23,6 +25,7 @@ spec:
           imagePullPolicy: Always
           env:
             - name: TARGET_CLUSTER_NAME
+              # Direct injection ensures the script has the real name immediately
               value: "{{ .path.basename }}"
             - name: ARGOCD_TOKEN
               valueFrom:
@@ -40,7 +43,6 @@ spec:
               echo "--- Starting Cluster Registration: ${TARGET_CLUSTER_NAME} ---"
 
               # 1. Wait for LoadBalancer IP
-              # Use quotes around variables in the script to handle potential spaces
               echo "Step 1: Checking LoadBalancer status for ${TARGET_CLUSTER_NAME}..."
               until kubectl get svc "${TARGET_CLUSTER_NAME}" -o jsonpath='{.status.loadBalancer.ingress[0].ip}' | grep -E '[0-9]' > /dev/null; do
                 echo "Waiting for LoadBalancer IP..."
@@ -58,7 +60,6 @@ spec:
               fi
 
               # 3. Extract Auth Data
-              # We use the name target directly. 
               echo "Step 3: Extracting Auth Data from ${TARGET_CLUSTER_NAME}-kubeconfig..."
               KUBEDATA=$(kubectl get secret "${TARGET_CLUSTER_NAME}-kubeconfig" -o jsonpath='{.data.value}' | base64 -d)
               USER_TOKEN=$(echo "$KUBEDATA" | yq e '.users[0].user.token' -)
@@ -66,7 +67,8 @@ spec:
 
               # 4. Create the Declarative Cluster Secret
               echo "Step 4: Applying ArgoCD Cluster Secret..."
-              CLUSTER_CONFIG="{\"bearerToken\":\"$USER_TOKEN\",\"tlsClientConfig\":{\"insecure\":false,\"caData\":\"$caData\"}}"
+              # FIXED: Case sensitivity correction ($CA_DATA)
+              CLUSTER_CONFIG="{\"bearerToken\":\"$USER_TOKEN\",\"tlsClientConfig\":{\"insecure\":false,\"caData\":\"$CA_DATA\"}}"
 
               cat <<EOF | kubectl apply -f -
               apiVersion: v1
