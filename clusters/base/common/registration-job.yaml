@@ -42,31 +42,25 @@ spec:
               echo "--- Starting Cluster Registration: ${TARGET_CLUSTER_NAME} ---"
 
               # 1. Wait for LoadBalancer IP
-              echo "Step 1: Checking LoadBalancer status..."
               until kubectl get svc "${TARGET_CLUSTER_NAME}" -o jsonpath='{.status.loadBalancer.ingress[0].ip}' | grep -E '[0-9]' > /dev/null; do
                 echo "Waiting for LoadBalancer IP..."
                 sleep 15
               done
               LB_IP=$(kubectl get svc "${TARGET_CLUSTER_NAME}" -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
-              echo "Success: Found Cluster IP ${LB_IP}"
 
-              # 2. Validate ArgoCD Connectivity & Token (The API Test)
-              echo "Step 2: Validating ArgoCD Token and Connectivity..."
+              # 2. Validate ArgoCD API Connectivity
               HTTP_CODE=$(curl -sk -o /dev/null -w "%{http_code}" -H "Authorization: Bearer ${ARGOCD_TOKEN}" https://${ARGOCD_SERVER}/api/v1/clusters || echo "000")
-              
-              if [ "$HTTP_CODE" != "200" ]; then
-                echo "FATAL: Cannot reach ArgoCD Server or Token invalid (Code: $HTTP_CODE)"
-                exit 1
-              fi
+              [[ "$HTTP_CODE" != "200" ]] && { echo "FATAL: ArgoCD unreachable (Code: $HTTP_CODE)"; exit 1; }
 
               # 3. Extract Auth Data from the Tanzu Kubeconfig Secret
-              echo "Step 3: Extracting Auth Data from Kubeconfig Secret..."
+              # We pull the token and the CA data for a secure handshake
               KUBEDATA=$(kubectl get secret "${TARGET_CLUSTER_NAME}-kubeconfig" -o jsonpath='{.data.value}' | base64 -d)
+              
               USER_TOKEN=$(echo "$KUBEDATA" | yq e '.users[0].user.token' -)
               CA_DATA=$(echo "$KUBEDATA" | yq e '.clusters[0].cluster.certificate-authority-data' -)
 
               # 4. Create the Declarative Cluster Secret in argocd-shared
-              echo "Step 4: Applying ArgoCD Cluster Secret..."
+              # This Secret controls the cluster's existence in ArgoCD
               CLUSTER_CONFIG=$(cat <<EOF
               {
                 "bearerToken": "$USER_TOKEN",
