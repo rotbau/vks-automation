@@ -6,7 +6,7 @@ metadata:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
-  name: cluster-registrar-role
+  name: cluster-registrar-local-role
 rules:
   - apiGroups: [""]
     resources: ["secrets", "services"]
@@ -15,11 +15,11 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
-  name: cluster-registrar-binding
+  name: cluster-registrar-local-binding
 subjects:
   - kind: ServiceAccount
     name: cluster-registrar
 roleRef:
   kind: Role
-  name: cluster-registrar-role
+  name: cluster-registrar-local-role
   apiGroup: rbac.authorization.k8s.io

@@ -19,7 +19,7 @@ spec:
         fsGroup: 999
       containers:
         - name: argocd-cli
-          image: harbor.vdoubleb.com/argocd/argo-tools:v1
+          image: harbor.vdoubleb.com/argocd/argo-tools:v2
           imagePullPolicy: Always
           env:
             - name: TARGET_CLUSTER_NAME
@@ -41,47 +41,58 @@ spec:
               
               echo "--- Starting Cluster Registration: ${TARGET_CLUSTER_NAME} ---"
 
-              # Wait for LoadBalancer IP to be active on the VKS Service
-              echo "Step 1: Checking LoadBalancer status for ${TARGET_CLUSTER_NAME}..."
+              # 1. Wait for LoadBalancer IP
+              echo "Step 1: Checking LoadBalancer status..."
               until kubectl get svc "${TARGET_CLUSTER_NAME}" -o jsonpath='{.status.loadBalancer.ingress[0].ip}' | grep -E '[0-9]' > /dev/null; do
-                echo "Waiting for LoadBalancer IP... (Checking SVC status)"
+                echo "Waiting for LoadBalancer IP..."
                 sleep 15
               done
               LB_IP=$(kubectl get svc "${TARGET_CLUSTER_NAME}" -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
               echo "Success: Found Cluster IP ${LB_IP}"
 
-              # Prepare Kubeconfig
-              echo "Step 2: Extracting Kubeconfig from Secret..."
-              kubectl get secret "${TARGET_CLUSTER_NAME}-kubeconfig" -o jsonpath='{.data.value}' | base64 -d > /tmp/vks.kubeconfig
-              export KUBECONFIG=/tmp/vks.kubeconfig
-              CONTEXT=$(kubectl config get-contexts -o name | head -n 1)
-              kubectl config use-context "$CONTEXT"
-
-              # Token & Connectivity Pre-Check
-              echo "Step 3: Validating ArgoCD Token and Connectivity..."
-              # This curl tests both the network path AND the token validity
+              # 2. Validate ArgoCD Connectivity & Token (The API Test)
+              echo "Step 2: Validating ArgoCD Token and Connectivity..."
               HTTP_CODE=$(curl -sk -o /dev/null -w "%{http_code}" -H "Authorization: Bearer ${ARGOCD_TOKEN}" https://${ARGOCD_SERVER}/api/v1/clusters || echo "000")
               
-              if [ "$HTTP_CODE" == "200" ]; then
-                echo "Token valid. Network path clear."
-              elif [ "$HTTP_CODE" == "401" ]; then
-                echo "FATAL: ArgoCD Token is invalid (401 Unauthorized)."
-                exit 1
-              else
-                echo "FATAL: Cannot reach ArgoCD Server. Code: $HTTP_CODE"
+              if [ "$HTTP_CODE" != "200" ]; then
+                echo "FATAL: Cannot reach ArgoCD Server or Token invalid (Code: $HTTP_CODE)"
                 exit 1
               fi
 
-              # Register Cluster
-              # We pass the server and token directly to 'cluster add' to avoid 'login' session issues.
-              echo "Step 4: Adding cluster to ArgoCD via gRPC-Web..."
-              argocd cluster add "$CONTEXT" \
-                --name "${TARGET_CLUSTER_NAME}" \
-                --server "${ARGOCD_SERVER}" \
-                --auth-token "${ARGOCD_TOKEN}" \
-                --insecure \
-                --grpc-web \
-                --upsert \
-                --yes
+              # 3. Extract Auth Data from the Tanzu Kubeconfig Secret
+              echo "Step 3: Extracting Auth Data from Kubeconfig Secret..."
+              KUBEDATA=$(kubectl get secret "${TARGET_CLUSTER_NAME}-kubeconfig" -o jsonpath='{.data.value}' | base64 -d)
+              USER_TOKEN=$(echo "$KUBEDATA" | yq e '.users[0].user.token' -)
+              CA_DATA=$(echo "$KUBEDATA" | yq e '.clusters[0].cluster.certificate-authority-data' -)
 
-              echo "SUCCESS: ${TARGET_CLUSTER_NAME} is now managed by ArgoCD."
+              # 4. Create the Declarative Cluster Secret in argocd-shared
+              echo "Step 4: Applying ArgoCD Cluster Secret..."
+              CLUSTER_CONFIG=$(cat <<EOF
+              {
+                "bearerToken": "$USER_TOKEN",
+                "tlsClientConfig": {
+                  "insecure": false,
+                  "caData": "$CA_DATA"
+                }
+              }
+              EOF
+              )
+
+              cat <<EOF | kubectl apply -f -
+              apiVersion: v1
+              kind: Secret
+              metadata:
+                name: cluster-${TARGET_CLUSTER_NAME}
+                namespace: argocd-shared
+                labels:
+                  argocd.argoproj.io/secret-type: cluster
+                  cluster-name: ${TARGET_CLUSTER_NAME}
+              type: Opaque
+              stringData:
+                name: ${TARGET_CLUSTER_NAME}
+                server: https://${LB_IP}
+                config: |
+                  ${CLUSTER_CONFIG}
+              EOF
+
+              echo "SUCCESS: ${TARGET_CLUSTER_NAME} registered via Secret."
