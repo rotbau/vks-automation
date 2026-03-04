@@ -1,7 +1,9 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
+  # The namePrefix from ApplicationSet will make this unique (e.g., vks-cluster01-register-cluster)
   name: register-cluster
+  namespace: "{{ .vsphere_namespace }}"
   annotations:
     argocd.argoproj.io/hook: PostSync
     argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
@@ -10,7 +12,8 @@ spec:
   template:
     metadata:
       labels:
-        app: register-job
+        # This label is used by the Job to find its own name
+        cluster-name: "{{ .path.basename }}"
     spec:
       serviceAccountName: cluster-registrar
       restartPolicy: OnFailure
@@ -23,9 +26,7 @@ spec:
           imagePullPolicy: Always
           env:
             - name: TARGET_CLUSTER_NAME
-              valueFrom:
-                fieldRef:
-                  fieldPath: metadata.labels['cluster-name']
+              value: "{{ .path.basename }}"
             - name: ARGOCD_TOKEN
               valueFrom:
                 secretKeyRef:
@@ -54,15 +55,45 @@ spec:
               echo "Step 2: Validating ArgoCD API..."
               HTTP_CODE=$(curl -sk -o /dev/null -w "%{http_code}" -H "Authorization: Bearer ${ARGOCD_TOKEN}" https://${ARGOCD_SERVER}/api/v1/clusters || echo "000")
               if [ "$HTTP_CODE" != "200" ]; then
-                echo "FATAL: ArgoCD unreachable (Code: $HTTP_CODE)"
+                echo "FATAL: ArgoCD unreachable or Token invalid (Code: $HTTP_CODE)"
                 exit 1
               fi
 
-              # 3. Extract Auth Data (Token and CA)
-              echo "Step 3: Extracting Auth Data..."
+              # 3. Extract Auth Data from the Tanzu Kubeconfig Secret
+              echo "Step 3: Extracting Auth Data from ${TARGET_CLUSTER_NAME}-kubeconfig..."
               KUBEDATA=$(kubectl get secret "${TARGET_CLUSTER_NAME}-kubeconfig" -o jsonpath='{.data.value}' | base64 -d)
               USER_TOKEN=$(echo "$KUBEDATA" | yq e '.users[0].user.token' -)
               CA_DATA=$(echo "$KUBEDATA" | yq e '.clusters[0].cluster.certificate-authority-data' -)
 
-              # 4. Create the Declarative Cluster Secret
+              # 4. Create the Declarative Cluster Secret in argocd-shared
               echo "Step 4: Applying ArgoCD Cluster Secret..."
+              
+              # Construct the JSON config for the secret
+              CLUSTER_CONFIG="{\"bearerToken\":\"$USER_TOKEN\",\"tlsClientConfig\":{\"insecure\":false,\"caData\":\"$CA_DATA\"}}"
+
+              # Apply the secret to the management namespace
+              cat <<EOF | kubectl apply -f -
+              apiVersion: v1
+              kind: Secret
+              metadata:
+                name: cluster-${TARGET_CLUSTER_NAME}
+                namespace: argocd-shared
+                labels:
+                  argocd.argoproj.io/secret-type: cluster
+                  cluster-name: ${TARGET_CLUSTER_NAME}
+              type: Opaque
+              stringData:
+                name: ${TARGET_CLUSTER_NAME}
+                server: https://${LB_IP}
+                config: |
+                  ${CLUSTER_CONFIG}
+              EOF
+
+              # 5. Final Validation Check
+              echo "Step 5: Verifying Secret exists in argocd-shared..."
+              if kubectl get secret "cluster-${TARGET_CLUSTER_NAME}" -n argocd-shared > /dev/null 2>&1; then
+                echo "SUCCESS: ${TARGET_CLUSTER_NAME} registered successfully."
+              else
+                echo "FATAL: Secret was not found in argocd-shared. Check Bridge RBAC."
+                exit 1
+              fi
