@@ -42,38 +42,36 @@ spec:
               echo "--- Starting Cluster Registration: ${TARGET_CLUSTER_NAME} ---"
 
               # 1. Wait for LoadBalancer IP
+              echo "Step 1: Checking LoadBalancer status..."
               until kubectl get svc "${TARGET_CLUSTER_NAME}" -o jsonpath='{.status.loadBalancer.ingress[0].ip}' | grep -E '[0-9]' > /dev/null; do
                 echo "Waiting for LoadBalancer IP..."
                 sleep 15
               done
               LB_IP=$(kubectl get svc "${TARGET_CLUSTER_NAME}" -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
+              echo "Success: Found Cluster IP ${LB_IP}"
 
               # 2. Validate ArgoCD API Connectivity
+              echo "Step 2: Validating ArgoCD API..."
               HTTP_CODE=$(curl -sk -o /dev/null -w "%{http_code}" -H "Authorization: Bearer ${ARGOCD_TOKEN}" https://${ARGOCD_SERVER}/api/v1/clusters || echo "000")
-              [[ "$HTTP_CODE" != "200" ]] && { echo "FATAL: ArgoCD unreachable (Code: $HTTP_CODE)"; exit 1; }
+              if [ "$HTTP_CODE" != "200" ]; then
+                echo "FATAL: ArgoCD unreachable (Code: $HTTP_CODE)"
+                exit 1
+              fi
 
-              # 3. Extract Auth Data from the Tanzu Kubeconfig Secret
-              # We pull the token and the CA data for a secure handshake
+              # 3. Extract Auth Data (Token and CA)
+              echo "Step 3: Extracting Auth Data..."
               KUBEDATA=$(kubectl get secret "${TARGET_CLUSTER_NAME}-kubeconfig" -o jsonpath='{.data.value}' | base64 -d)
-              
               USER_TOKEN=$(echo "$KUBEDATA" | yq e '.users[0].user.token' -)
               CA_DATA=$(echo "$KUBEDATA" | yq e '.clusters[0].cluster.certificate-authority-data' -)
 
-              # 4. Create the Declarative Cluster Secret in argocd-shared
-              # This Secret controls the cluster's existence in ArgoCD
-              CLUSTER_CONFIG=$(cat <<EOF
-              {
-                "bearerToken": "$USER_TOKEN",
-                "tlsClientConfig": {
-                  "insecure": false,
-                  "caData": "$CA_DATA"
-                }
-              }
-              EOF
-              )
+              # 4. Create the Declarative Cluster Secret
+              # We use a one-line JSON for CLUSTER_CONFIG to avoid Heredoc indentation issues
+              echo "Step 4: Applying ArgoCD Cluster Secret..."
+              
+              CLUSTER_CONFIG="{\"bearerToken\":\"$USER_TOKEN\",\"tlsClientConfig\":{\"insecure\":false,\"caData\":\"$CA_DATA\"}}"
 
-              cat <<EOF | kubectl apply -f -
-              apiVersion: v1
+              # Use printf to ensure no weird whitespace or tabs break the YAML structure
+              printf "apiVersion: v1
               kind: Secret
               metadata:
                 name: cluster-${TARGET_CLUSTER_NAME}
@@ -86,7 +84,6 @@ spec:
                 name: ${TARGET_CLUSTER_NAME}
                 server: https://${LB_IP}
                 config: |
-                  ${CLUSTER_CONFIG}
-              EOF
+                  ${CLUSTER_CONFIG}" | kubectl apply -n argocd-shared -f -
 
-              echo "SUCCESS: ${TARGET_CLUSTER_NAME} registered via Secret."
+              echo "SUCCESS: ${TARGET_CLUSTER_NAME} registered in argocd-shared."
