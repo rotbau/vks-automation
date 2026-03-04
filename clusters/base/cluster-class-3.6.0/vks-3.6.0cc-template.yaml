@@ -24,11 +24,12 @@ spec:
     serviceDomain: "cluster.local"
   #specify the topology for the cluster
   topology:
-    #name of the ClusterClass object to derive the topology
-    class: builtin-generic-v3.6.0
-    classNamespace: vmware-system-vks-public
+    classRef:
+    #name of the ClusterClass object to derive the topology  
+      name: builtin-generic-v3.6.0
+      namespace: vmware-system-vks-public
     #kubernetes version of the cluster; format is TKR NAME
-    version: v1.35
+    version: v1.35.0---vmware.2-vkr.4
     #describe the cluster control plane
     controlPlane:
       #number of control plane nodes
