@@ -65,25 +65,4 @@ spec:
               CA_DATA=$(echo "$KUBEDATA" | yq e '.clusters[0].cluster.certificate-authority-data' -)
 
               # 4. Create the Declarative Cluster Secret
-              # We use a one-line JSON for CLUSTER_CONFIG to avoid Heredoc indentation issues
               echo "Step 4: Applying ArgoCD Cluster Secret..."
-              
-              CLUSTER_CONFIG="{\"bearerToken\":\"$USER_TOKEN\",\"tlsClientConfig\":{\"insecure\":false,\"caData\":\"$CA_DATA\"}}"
-
-              # Use printf to ensure no weird whitespace or tabs break the YAML structure
-              printf "apiVersion: v1
-              kind: Secret
-              metadata:
-                name: cluster-${TARGET_CLUSTER_NAME}
-                namespace: argocd-shared
-                labels:
-                  argocd.argoproj.io/secret-type: cluster
-                  cluster-name: ${TARGET_CLUSTER_NAME}
-              type: Opaque
-              stringData:
-                name: ${TARGET_CLUSTER_NAME}
-                server: https://${LB_IP}
-                config: |
-                  ${CLUSTER_CONFIG}" | kubectl apply -n argocd-shared -f -
-
-              echo "SUCCESS: ${TARGET_CLUSTER_NAME} registered in argocd-shared."
