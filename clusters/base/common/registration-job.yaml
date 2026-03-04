@@ -1,8 +1,8 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
-  # The namePrefix from ApplicationSet will make this unique (e.g., vks-cluster01-register-cluster)
   name: register-cluster
+  # NO NAMESPACE HERE - let the ApplicationSet/Kustomize inject it
   annotations:
     argocd.argoproj.io/hook: PostSync
     argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
@@ -11,7 +11,7 @@ spec:
   template:
     metadata:
       labels:
-        # This label is used by the Job to find its own name
+        # Quote these to prevent Kustomize 'Invalid Map Key' errors
         cluster-name: "{{ .path.basename }}"
     spec:
       serviceAccountName: cluster-registrar
@@ -25,6 +25,7 @@ spec:
           imagePullPolicy: Always
           env:
             - name: TARGET_CLUSTER_NAME
+              # Direct injection ensures the script knows the cluster name immediately
               value: "{{ .path.basename }}"
             - name: ARGOCD_TOKEN
               valueFrom:
@@ -42,7 +43,8 @@ spec:
               echo "--- Starting Cluster Registration: ${TARGET_CLUSTER_NAME} ---"
 
               # 1. Wait for LoadBalancer IP
-              echo "Step 1: Checking LoadBalancer status..."
+              # Use quotes around variables in the script to handle potential spaces
+              echo "Step 1: Checking LoadBalancer status for ${TARGET_CLUSTER_NAME}..."
               until kubectl get svc "${TARGET_CLUSTER_NAME}" -o jsonpath='{.status.loadBalancer.ingress[0].ip}' | grep -E '[0-9]' > /dev/null; do
                 echo "Waiting for LoadBalancer IP..."
                 sleep 15
@@ -58,19 +60,17 @@ spec:
                 exit 1
               fi
 
-              # 3. Extract Auth Data from the Tanzu Kubeconfig Secret
+              # 3. Extract Auth Data
+              # We use the name target directly. 
               echo "Step 3: Extracting Auth Data from ${TARGET_CLUSTER_NAME}-kubeconfig..."
               KUBEDATA=$(kubectl get secret "${TARGET_CLUSTER_NAME}-kubeconfig" -o jsonpath='{.data.value}' | base64 -d)
               USER_TOKEN=$(echo "$KUBEDATA" | yq e '.users[0].user.token' -)
               CA_DATA=$(echo "$KUBEDATA" | yq e '.clusters[0].cluster.certificate-authority-data' -)
 
-              # 4. Create the Declarative Cluster Secret in argocd-shared
+              # 4. Create the Declarative Cluster Secret
               echo "Step 4: Applying ArgoCD Cluster Secret..."
-              
-              # Construct the JSON config for the secret
-              CLUSTER_CONFIG="{\"bearerToken\":\"$USER_TOKEN\",\"tlsClientConfig\":{\"insecure\":false,\"caData\":\"$CA_DATA\"}}"
+              CLUSTER_CONFIG="{\"bearerToken\":\"$USER_TOKEN\",\"tlsClientConfig\":{\"insecure\":false,\"caData\":\"$caData\"}}"
 
-              # Apply the secret to the management namespace
               cat <<EOF | kubectl apply -f -
               apiVersion: v1
               kind: Secret
@@ -89,10 +89,10 @@ spec:
               EOF
 
               # 5. Final Validation Check
-              echo "Step 5: Verifying Secret exists in argocd-shared..."
+              echo "Step 5: Verifying Secret in argocd-shared..."
               if kubectl get secret "cluster-${TARGET_CLUSTER_NAME}-argocd" -n argocd-shared > /dev/null 2>&1; then
                 echo "SUCCESS: ${TARGET_CLUSTER_NAME} registered successfully."
               else
-                echo "FATAL: Secret was not found in argocd-shared. Check Bridge RBAC."
+                echo "FATAL: Secret not found in argocd-shared."
                 exit 1
               fi
