@@ -76,7 +76,7 @@ spec:
               apiVersion: v1
               kind: Secret
               metadata:
-                name: cluster-${TARGET_CLUSTER_NAME}
+                name: cluster-${TARGET_CLUSTER_NAME}-argocd
                 namespace: argocd-shared
                 labels:
                   argocd.argoproj.io/secret-type: cluster
@@ -91,7 +91,7 @@ spec:
 
               # 5. Final Validation Check
               echo "Step 5: Verifying Secret exists in argocd-shared..."
-              if kubectl get secret "cluster-${TARGET_CLUSTER_NAME}" -n argocd-shared > /dev/null 2>&1; then
+              if kubectl get secret "cluster-${TARGET_CLUSTER_NAME}-argocd" -n argocd-shared > /dev/null 2>&1; then
                 echo "SUCCESS: ${TARGET_CLUSTER_NAME} registered successfully."
               else
                 echo "FATAL: Secret was not found in argocd-shared. Check Bridge RBAC."
