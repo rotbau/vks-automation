@@ -23,11 +23,9 @@ spec:
           imagePullPolicy: Always
           env:
             - name: TARGET_CLUSTER_NAME
-              value: "pending" 
+              value: "pending" # Overwritten by Kustomize
             - name: CLEANUP_ENABLED
-              value: "false"        
-            - name: SYNC_ID
-              value: "000"
+              value: "false"   # Overwritten by Kustomize
             - name: ARGOCD_TOKEN
               valueFrom:
                 secretKeyRef:
@@ -42,32 +40,55 @@ spec:
               set -eo pipefail
               
               echo "===================================================="
-              echo "DEBUG: TARGET=${TARGET_CLUSTER_NAME}"
-              echo "DEBUG: CLEANUP=${CLEANUP_ENABLED}"
-              echo "DEBUG: SYNC_ID=${SYNC_ID}"
+              echo "LIFECYCLE START: $(date)"
+              echo "TARGET:  ${TARGET_CLUSTER_NAME}"
+              echo "CLEANUP: ${CLEANUP_ENABLED}"
               echo "===================================================="
 
               if [[ "${CLEANUP_ENABLED,,}" == "true" ]]; then
-                echo "ACTION: DELETING CLUSTER ${TARGET_CLUSTER_NAME} FROM ARGOCD"
+                echo "--- ACTION: UNREGISTERING CLUSTER FROM ARGOCD ---"
                 argocd cluster rm "${TARGET_CLUSTER_NAME}" \
                   --server "${ARGOCD_SERVER}" \
                   --auth-token "${ARGOCD_TOKEN}" \
                   --insecure --grpc-web --yes || echo "Cluster already gone."
+                echo "SUCCESS: ${TARGET_CLUSTER_NAME} removed."
+
               else
-                echo "ACTION: REGISTERING CLUSTER ${TARGET_CLUSTER_NAME}"
-                
+                echo "--- ACTION: REGISTERING CLUSTER WITH ARGOCD ---"
+
+                echo "Step 1: Checking LoadBalancer status for ${TARGET_CLUSTER_NAME}..."
                 until kubectl get svc "${TARGET_CLUSTER_NAME}" -o jsonpath='{.status.loadBalancer.ingress[0].ip}' | grep -E '[0-9]' > /dev/null; do
-                  echo "Waiting for LoadBalancer IP..."
+                  echo "Waiting for LoadBalancer IP... (Checking SVC status)"
                   sleep 15
                 done
-                
+                LB_IP=$(kubectl get svc "${TARGET_CLUSTER_NAME}" -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
+                echo "Success: Found Cluster IP ${LB_IP}"
+
+                echo "Step 2: Extracting Kubeconfig from Secret..."
                 kubectl get secret "${TARGET_CLUSTER_NAME}-kubeconfig" -o jsonpath='{.data.value}' | base64 -d > /tmp/vks.kubeconfig
                 export KUBECONFIG=/tmp/vks.kubeconfig
                 CONTEXT=$(kubectl config get-contexts -o name | head -n 1)
+                kubectl config use-context "$CONTEXT"
+                echo "Switched to context: $CONTEXT"
 
+                echo "Step 3: Validating ArgoCD Token and Connectivity..."
+                HTTP_CODE=$(curl -sk -o /dev/null -w "%{http_code}" -H "Authorization: Bearer ${ARGOCD_TOKEN}" https://${ARGOCD_SERVER}/api/v1/clusters || echo "000")
+                if [ "$HTTP_CODE" == "200" ]; then
+                  echo "Token valid. Network path clear."
+                elif [ "$HTTP_CODE" == "401" ]; then
+                  echo "FATAL: ArgoCD Token is invalid (401 Unauthorized)."
+                  exit 1
+                else
+                  echo "FATAL: Cannot reach ArgoCD Server. Code: $HTTP_CODE"
+                  exit 1
+                fi
+
+                echo "Step 4: Adding cluster to ArgoCD via gRPC-Web..."
                 argocd cluster add "$CONTEXT" \
                   --name "${TARGET_CLUSTER_NAME}" \
                   --server "${ARGOCD_SERVER}" \
                   --auth-token "${ARGOCD_TOKEN}" \
                   --insecure --grpc-web --upsert --yes
+
+                echo "SUCCESS: ${TARGET_CLUSTER_NAME} is now managed by ArgoCD."
               fi
