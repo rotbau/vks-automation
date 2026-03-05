@@ -6,7 +6,7 @@ metadata:
     argocd.argoproj.io/hook: PostSync
     argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
 spec:
-  ttlSecondsAfterFinished: 600
+  ttlSecondsAfterFinished: 60
   template:
     metadata:
       labels:
@@ -22,11 +22,12 @@ spec:
           image: harbor.vdoubleb.com/argocd/argo-tools:v2
           imagePullPolicy: Always
           env:
-            # Kustomize replacements will hit these values directly
             - name: TARGET_CLUSTER_NAME
-              value: "pending-name" 
+              value: "pending" 
             - name: CLEANUP_ENABLED
               value: "false"        
+            - name: SYNC_ID
+              value: "000"
             - name: ARGOCD_TOKEN
               valueFrom:
                 secretKeyRef:
@@ -41,63 +42,32 @@ spec:
               set -eo pipefail
               
               echo "===================================================="
-              echo "LIFECYCLE START: $(date)"
-              echo "TARGET_CLUSTER_NAME: ${TARGET_CLUSTER_NAME}"
-              echo "CLEANUP_ENABLED:     ${CLEANUP_ENABLED}"
+              echo "DEBUG: TARGET=${TARGET_CLUSTER_NAME}"
+              echo "DEBUG: CLEANUP=${CLEANUP_ENABLED}"
+              echo "DEBUG: SYNC_ID=${SYNC_ID}"
               echo "===================================================="
 
-              # Standardizing string comparison to handle Kustomize quirks
               if [[ "${CLEANUP_ENABLED,,}" == "true" ]]; then
-                echo "--- Starting Cluster Unregistration: ${TARGET_CLUSTER_NAME} ---"
-                
+                echo "ACTION: DELETING CLUSTER ${TARGET_CLUSTER_NAME} FROM ARGOCD"
                 argocd cluster rm "${TARGET_CLUSTER_NAME}" \
                   --server "${ARGOCD_SERVER}" \
                   --auth-token "${ARGOCD_TOKEN}" \
-                  --insecure \
-                  --grpc-web \
-                  --yes || echo "Cluster ${TARGET_CLUSTER_NAME} not found in ArgoCD."
-
-                echo "SUCCESS: ${TARGET_CLUSTER_NAME} removed from ArgoCD."
-
+                  --insecure --grpc-web --yes || echo "Cluster already gone."
               else
-                echo "--- Starting Cluster Registration: ${TARGET_CLUSTER_NAME} ---"
-
-                echo "Step 1: Checking LoadBalancer status for ${TARGET_CLUSTER_NAME}..."
+                echo "ACTION: REGISTERING CLUSTER ${TARGET_CLUSTER_NAME}"
+                
                 until kubectl get svc "${TARGET_CLUSTER_NAME}" -o jsonpath='{.status.loadBalancer.ingress[0].ip}' | grep -E '[0-9]' > /dev/null; do
                   echo "Waiting for LoadBalancer IP..."
                   sleep 15
                 done
-                LB_IP=$(kubectl get svc "${TARGET_CLUSTER_NAME}" -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
-                echo "Success: Found Cluster IP ${LB_IP}"
-
-                echo "Step 2: Extracting Kubeconfig from Secret..."
+                
                 kubectl get secret "${TARGET_CLUSTER_NAME}-kubeconfig" -o jsonpath='{.data.value}' | base64 -d > /tmp/vks.kubeconfig
                 export KUBECONFIG=/tmp/vks.kubeconfig
                 CONTEXT=$(kubectl config get-contexts -o name | head -n 1)
-                kubectl config use-context "$CONTEXT"
 
-                echo "Step 3: Validating ArgoCD Token and Connectivity..."
-                HTTP_CODE=$(curl -sk -o /dev/null -w "%{http_code}" -H "Authorization: Bearer ${ARGOCD_TOKEN}" https://${ARGOCD_SERVER}/api/v1/clusters || echo "000")
-                
-                if [ "$HTTP_CODE" == "200" ]; then
-                  echo "Token valid."
-                elif [ "$HTTP_CODE" == "401" ]; then
-                  echo "FATAL: Token invalid (401)."
-                  exit 1
-                else
-                  echo "FATAL: Server unreachable. Code: $HTTP_CODE"
-                  exit 1
-                fi
-
-                echo "Step 4: Adding cluster to ArgoCD..."
                 argocd cluster add "$CONTEXT" \
                   --name "${TARGET_CLUSTER_NAME}" \
                   --server "${ARGOCD_SERVER}" \
                   --auth-token "${ARGOCD_TOKEN}" \
-                  --insecure \
-                  --grpc-web \
-                  --upsert \
-                  --yes
-
-                echo "SUCCESS: ${TARGET_CLUSTER_NAME} is now managed by ArgoCD."
+                  --insecure --grpc-web --upsert --yes
               fi
