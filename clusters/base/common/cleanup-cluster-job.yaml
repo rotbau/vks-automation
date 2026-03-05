@@ -1,0 +1,60 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: cleanup-cluster
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  ttlSecondsAfterFinished: 600
+  template:
+    metadata:
+      labels:
+        app: cleanup-job
+    spec:
+      serviceAccountName: cluster-registrar
+      restartPolicy: OnFailure
+      securityContext:
+        runAsUser: 999
+        fsGroup: 999
+      containers:
+        - name: argocd-cli
+          image: harbor.vdoubleb.com/argocd/argo-tools:v2
+          env:
+            - name: TARGET_CLUSTER_NAME
+              value: "pending"
+            - name: CLEANUP_ENABLED
+              value: "false"
+            - name: ARGOCD_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: argocd-provisioner-token
+                  key: token
+            - name: ARGOCD_SERVER
+              value: "10.0.104.4" 
+          command:
+            - /bin/bash
+            - -c
+            - |
+              set -eo pipefail
+
+              echo "===================================================="
+              echo "CLEANUP JOB START: $(date)"
+              echo "TARGET_CLUSTER_NAME: ${TARGET_CLUSTER_NAME}"
+              echo "CLEANUP_ENABLED:     ${CLEANUP_ENABLED}"
+              echo "===================================================="
+
+              if [[ "${CLEANUP_ENABLED,,}" != "true" ]]; then
+                echo "Cleanup not requested. Skipping unregistration logic."
+                exit 0
+              fi
+
+              echo "--- Starting Cluster Unregistration: ${TARGET_CLUSTER_NAME} ---"
+              argocd cluster rm "${TARGET_CLUSTER_NAME}" \
+                --server "${ARGOCD_SERVER}" \
+                --auth-token "${ARGOCD_TOKEN}" \
+                --insecure \
+                --grpc-web \
+                --yes || echo "Cluster ${TARGET_CLUSTER_NAME} not found in ArgoCD (Already removed)."
+
+              echo "SUCCESS: ${TARGET_CLUSTER_NAME} removed from ArgoCD."
