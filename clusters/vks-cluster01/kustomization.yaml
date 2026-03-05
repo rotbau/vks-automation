@@ -43,6 +43,26 @@ replacements:
     targets:
       - select: { kind: Cluster }
         fieldPaths: ["metadata.name"]
+  # Inject the Cluster Name into the Job's labels
+  - source:
+      kind: ConfigMap
+      name: config-values
+      fieldPath: data.CLUSTER_NAME
+    targets:
+      - select: { kind: Job, name: cluster-lifecycle }
+        fieldPaths: ["metadata.labels.[cluster-name]"]
+      - select: { kind: Job, name: cluster-lifecycle }
+        fieldPaths: ["spec.template.metadata.labels.[cluster-name]"]
+# Inject the Cleanup Toggle into the Job's labels
+  - source:
+      kind: ConfigMap
+      name: config-values
+      fieldPath: data.CLEANUP_READY # Add this key to your ConfigMap
+    targets:
+      - select: { kind: Job, name: cluster-lifecycle }
+        fieldPaths: ["metadata.labels.[cleanup-ready]"]
+      - select: { kind: Job, name: cluster-lifecycle }
+        fieldPaths: ["spec.template.metadata.labels.[cleanup-ready]"]
   - source:
       kind: ConfigMap
       name: config-values
