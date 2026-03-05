@@ -3,6 +3,7 @@ kind: Job
 metadata:
   name: cluster-lifecycle
   labels:
+    # PLACEHOLDERS: Kustomize 'replacements' targets these
     cluster-name: "pending"
     cleanup-ready: "false"
   annotations:
@@ -14,6 +15,7 @@ spec:
     metadata:
       labels:
         app: lifecycle-job
+        # CRITICAL: fieldRef reads from HERE
         cluster-name: "pending"
         cleanup-ready: "false"
     spec:
@@ -48,7 +50,15 @@ spec:
             - |
               set -eo pipefail
               
-              if [ "${CLEANUP_ENABLED}" == "true" ]; then
+              # --- DEBUG HEADER ---
+              echo "===================================================="
+              echo "LIFECYCLE START: $(date)"
+              echo "TARGET_CLUSTER_NAME: ${TARGET_CLUSTER_NAME}"
+              echo "CLEANUP_ENABLED:     ${CLEANUP_ENABLED}"
+              echo "===================================================="
+
+              # Using lowercase normalization to be 100% sure on string matching
+              if [[ "${CLEANUP_ENABLED,,}" == "true" ]]; then
                 echo "--- Starting Cluster Unregistration: ${TARGET_CLUSTER_NAME} ---"
                 
                 # Cleanup Logic
