@@ -7,6 +7,10 @@ metadata:
     argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
 spec:
   template:
+    metadata:
+      labels:
+        # Kustomize's commonLabels in your AppSet will replace this value
+        cluster-name: "{{ .path.basename }}"
     spec:
       serviceAccountName: cluster-registrar
       restartPolicy: OnFailure
@@ -19,7 +23,9 @@ spec:
           imagePullPolicy: Always
           env:
             - name: TARGET_CLUSTER_NAME
-              value: "{{ .path.basename }}"
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.labels['cluster-name']
             - name: ARGOCD_TOKEN
               valueFrom:
                 secretKeyRef:
@@ -38,21 +44,20 @@ spec:
               # 1. Wait for LoadBalancer IP
               echo "Step 1: Checking Service ${TARGET_CLUSTER_NAME}..."
               until kubectl get svc "${TARGET_CLUSTER_NAME}" -o jsonpath='{.status.loadBalancer.ingress[0].ip}' | grep -E '[0-9]' > /dev/null; do
-                echo "Waiting for LoadBalancer IP for service ${TARGET_CLUSTER_NAME}..."
+                echo "Waiting for LoadBalancer IP for ${TARGET_CLUSTER_NAME}..."
                 sleep 15
               done
               LB_IP=$(kubectl get svc "${TARGET_CLUSTER_NAME}" -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
-              echo "Success: Found Cluster IP ${LB_IP}"
+              echo "Success: Found IP ${LB_IP}"
 
-              # 2. Extract Auth Data
+              # 2. Extract Auth Data (Case-Sensitive Fix)
               echo "Step 2: Extracting Auth Data from ${TARGET_CLUSTER_NAME}-kubeconfig..."
               KUBEDATA=$(kubectl get secret "${TARGET_CLUSTER_NAME}-kubeconfig" -o jsonpath='{.data.value}' | base64 -d)
               USER_TOKEN=$(echo "$KUBEDATA" | yq e '.users[0].user.token' -)
               CA_DATA=$(echo "$KUBEDATA" | yq e '.clusters[0].cluster.certificate-authority-data' -)
 
-              # 3. Create the Declarative Cluster Secret
+              # 3. Create the Declarative Cluster Secret (Allows for easy cleanup)
               echo "Step 3: Applying ArgoCD Cluster Secret..."
-              # Note: CA_DATA must match the variable name from Step 2
               CLUSTER_CONFIG="{\"bearerToken\":\"$USER_TOKEN\",\"tlsClientConfig\":{\"insecure\":false,\"caData\":\"$CA_DATA\"}}"
 
               cat <<EOF | kubectl apply -f -
