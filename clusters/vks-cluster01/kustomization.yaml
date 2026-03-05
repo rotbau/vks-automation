@@ -12,25 +12,12 @@ labels:
       cert-manager: "true"
       istio: "true"
 
-# Using patches for the integers
-#patches:
-#  - target:
-#      kind: Cluster
-#    patch: |-
-#      - op: replace
-#        path: /spec/topology/controlPlane/replicas
-#        value: 3
-#      - op: replace
-#        path: /spec/topology/workers/machineDeployments/0/replicas
-#        value: 5
-# Remove the annotation from Antreaconfig because CRD doesn't support it
 patches:
   - target:
       group: cni.tanzu.vmware.com
       version: v1alpha1
       kind: AntreaConfig
-      name: .* # This targets any AntreaConfig in this folder
-    patch: |-
+      name: .* patch: |-
       - op: remove
         path: /metadata/annotations
 
@@ -43,26 +30,15 @@ replacements:
     targets:
       - select: { kind: Cluster }
         fieldPaths: ["metadata.name"]
-  # Inject the Cluster Name into the Job's labels
+      - select: { kind: Job, name: cluster-lifecycle }
+        fieldPaths: ["spec.template.spec.containers.[name=argocd-cli].env.[name=TARGET_CLUSTER_NAME].value"]
   - source:
       kind: ConfigMap
       name: config-values
-      fieldPath: data.CLUSTER_NAME
+      fieldPath: data.CLEANUP_READY 
     targets:
       - select: { kind: Job, name: cluster-lifecycle }
-        fieldPaths: ["metadata.labels.[cluster-name]"]
-      - select: { kind: Job, name: cluster-lifecycle }
-        fieldPaths: ["spec.template.metadata.labels.[cluster-name]"]
-# Inject the Cleanup Toggle into the Job's labels
-  - source:
-      kind: ConfigMap
-      name: config-values
-      fieldPath: data.CLEANUP_READY # Add this key to your ConfigMap
-    targets:
-      - select: { kind: Job, name: cluster-lifecycle }
-        fieldPaths: ["metadata.labels.[cleanup-ready]"]
-      - select: { kind: Job, name: cluster-lifecycle }
-        fieldPaths: ["spec.template.metadata.labels.[cleanup-ready]"]
+        fieldPaths: ["spec.template.spec.containers.[name=argocd-cli].env.[name=CLEANUP_ENABLED].value"]
   - source:
       kind: ConfigMap
       name: config-values
@@ -70,6 +46,7 @@ replacements:
     targets:
       - select: { kind: Cluster }
         fieldPaths: ["spec.topology.version"]
+
   - source:
       kind: ConfigMap
       name: config-values
@@ -77,6 +54,7 @@ replacements:
     targets:
       - select: { kind: Cluster }
         fieldPaths: ["spec.topology.variables.[name=vmClass].value"]
+
   - source:
       kind: ConfigMap
       name: config-values
@@ -89,16 +67,12 @@ replacements:
       name: config-values
       fieldPath: data.CP_REPLICAS
     targets:
-      - select:
-          kind: Cluster
-        fieldPaths:
-          - spec.topology.controlPlane.replicas
+      - select: { kind: Cluster }
+        fieldPaths: ["spec.topology.controlPlane.replicas"]
   - source:
       kind: ConfigMap
       name: config-values
       fieldPath: data.NP1_REPLICAS
     targets:
-      - select:
-          kind: Cluster
-        fieldPaths:
-          - spec.topology.workers.machineDeployments.0.replicas
+      - select: { kind: Cluster }
+        fieldPaths: ["spec.topology.workers.machineDeployments.0.replicas"]
