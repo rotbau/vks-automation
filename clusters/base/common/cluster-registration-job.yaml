@@ -1,0 +1,87 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: register-cluster
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  ttlSecondsAfterFinished: 600
+  template:
+    metadata:
+      labels:
+        app: register-job
+    spec:
+      serviceAccountName: cluster-registrar
+      restartPolicy: OnFailure
+      securityContext:
+        runAsUser: 999
+        fsGroup: 999
+      containers:
+        - name: argocd-cli
+          image: harbor.vdoubleb.com/argocd/argo-tools:v1
+          imagePullPolicy: Always
+          env:
+            - name: TARGET_CLUSTER_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.labels['cluster-name']
+            - name: ARGOCD_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: argocd-provisioner-token
+                  key: token
+            - name: ARGOCD_SERVER
+              value: "10.0.104.4" 
+          command:
+            - /bin/bash
+            - -c
+            - |
+              set -eo pipefail
+              
+              echo "--- Starting Cluster Registration: ${TARGET_CLUSTER_NAME} ---"
+
+              # Wait for LoadBalancer IP to be active on the VKS Service
+              echo "Step 1: Checking LoadBalancer status for ${TARGET_CLUSTER_NAME}..."
+              until kubectl get svc "${TARGET_CLUSTER_NAME}" -o jsonpath='{.status.loadBalancer.ingress[0].ip}' | grep -E '[0-9]' > /dev/null; do
+                echo "Waiting for LoadBalancer IP... (Checking SVC status)"
+                sleep 15
+              done
+              LB_IP=$(kubectl get svc "${TARGET_CLUSTER_NAME}" -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
+              echo "Success: Found Cluster IP ${LB_IP}"
+
+              # Prepare Kubeconfig
+              echo "Step 2: Extracting Kubeconfig from Secret..."
+              kubectl get secret "${TARGET_CLUSTER_NAME}-kubeconfig" -o jsonpath='{.data.value}' | base64 -d > /tmp/vks.kubeconfig
+              export KUBECONFIG=/tmp/vks.kubeconfig
+              CONTEXT=$(kubectl config get-contexts -o name | head -n 1)
+              kubectl config use-context "$CONTEXT"
+
+              # Token & Connectivity Pre-Check
+              echo "Step 3: Validating ArgoCD Token and Connectivity..."
+              # This curl tests both the network path AND the token validity
+              HTTP_CODE=$(curl -sk -o /dev/null -w "%{http_code}" -H "Authorization: Bearer ${ARGOCD_TOKEN}" https://${ARGOCD_SERVER}/api/v1/clusters || echo "000")
+              
+              if [ "$HTTP_CODE" == "200" ]; then
+                echo "Token valid. Network path clear."
+              elif [ "$HTTP_CODE" == "401" ]; then
+                echo "FATAL: ArgoCD Token is invalid (401 Unauthorized)."
+                exit 1
+              else
+                echo "FATAL: Cannot reach ArgoCD Server. Code: $HTTP_CODE"
+                exit 1
+              fi
+
+              # Register Cluster
+              # We pass the server and token directly to 'cluster add' to avoid 'login' session issues.
+              echo "Step 4: Adding cluster to ArgoCD via gRPC-Web..."
+              argocd cluster add "$CONTEXT" \
+                --name "${TARGET_CLUSTER_NAME}" \
+                --server "${ARGOCD_SERVER}" \
+                --auth-token "${ARGOCD_TOKEN}" \
+                --insecure \
+                --grpc-web \
+                --upsert \
+                --yes
+
+              echo "SUCCESS: ${TARGET_CLUSTER_NAME} is now managed by ArgoCD."
