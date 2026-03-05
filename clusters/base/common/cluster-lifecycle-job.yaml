@@ -2,10 +2,6 @@ apiVersion: batch/v1
 kind: Job
 metadata:
   name: cluster-lifecycle
-  labels:
-    # PLACEHOLDERS: Kustomize 'replacements' targets these
-    cluster-name: "pending"
-    cleanup-ready: "false"
   annotations:
     argocd.argoproj.io/hook: PostSync
     argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
@@ -15,9 +11,6 @@ spec:
     metadata:
       labels:
         app: lifecycle-job
-        # CRITICAL: fieldRef reads from HERE
-        cluster-name: "pending"
-        cleanup-ready: "false"
     spec:
       serviceAccountName: cluster-registrar
       restartPolicy: OnFailure
@@ -29,14 +22,11 @@ spec:
           image: harbor.vdoubleb.com/argocd/argo-tools:v2
           imagePullPolicy: Always
           env:
+            # Kustomize replacements will hit these values directly
             - name: TARGET_CLUSTER_NAME
-              valueFrom:
-                fieldRef:
-                  fieldPath: metadata.labels['cluster-name']
+              value: "pending-name" 
             - name: CLEANUP_ENABLED
-              valueFrom:
-                fieldRef:
-                  fieldPath: metadata.labels['cleanup-ready']
+              value: "false"        
             - name: ARGOCD_TOKEN
               valueFrom:
                 secretKeyRef:
@@ -50,34 +40,31 @@ spec:
             - |
               set -eo pipefail
               
-              # --- DEBUG HEADER ---
               echo "===================================================="
               echo "LIFECYCLE START: $(date)"
               echo "TARGET_CLUSTER_NAME: ${TARGET_CLUSTER_NAME}"
               echo "CLEANUP_ENABLED:     ${CLEANUP_ENABLED}"
               echo "===================================================="
 
-              # Using lowercase normalization to be 100% sure on string matching
+              # Standardizing string comparison to handle Kustomize quirks
               if [[ "${CLEANUP_ENABLED,,}" == "true" ]]; then
                 echo "--- Starting Cluster Unregistration: ${TARGET_CLUSTER_NAME} ---"
                 
-                # Cleanup Logic
                 argocd cluster rm "${TARGET_CLUSTER_NAME}" \
                   --server "${ARGOCD_SERVER}" \
                   --auth-token "${ARGOCD_TOKEN}" \
                   --insecure \
                   --grpc-web \
-                  --yes || echo "Cluster ${TARGET_CLUSTER_NAME} not found in ArgoCD (Already removed)."
+                  --yes || echo "Cluster ${TARGET_CLUSTER_NAME} not found in ArgoCD."
 
                 echo "SUCCESS: ${TARGET_CLUSTER_NAME} removed from ArgoCD."
 
               else
                 echo "--- Starting Cluster Registration: ${TARGET_CLUSTER_NAME} ---"
 
-                # Registration Logic
                 echo "Step 1: Checking LoadBalancer status for ${TARGET_CLUSTER_NAME}..."
                 until kubectl get svc "${TARGET_CLUSTER_NAME}" -o jsonpath='{.status.loadBalancer.ingress[0].ip}' | grep -E '[0-9]' > /dev/null; do
-                  echo "Waiting for LoadBalancer IP... (Checking SVC status)"
+                  echo "Waiting for LoadBalancer IP..."
                   sleep 15
                 done
                 LB_IP=$(kubectl get svc "${TARGET_CLUSTER_NAME}" -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
@@ -93,16 +80,16 @@ spec:
                 HTTP_CODE=$(curl -sk -o /dev/null -w "%{http_code}" -H "Authorization: Bearer ${ARGOCD_TOKEN}" https://${ARGOCD_SERVER}/api/v1/clusters || echo "000")
                 
                 if [ "$HTTP_CODE" == "200" ]; then
-                  echo "Token valid. Network path clear."
+                  echo "Token valid."
                 elif [ "$HTTP_CODE" == "401" ]; then
-                  echo "FATAL: ArgoCD Token is invalid (401 Unauthorized)."
+                  echo "FATAL: Token invalid (401)."
                   exit 1
                 else
-                  echo "FATAL: Cannot reach ArgoCD Server. Code: $HTTP_CODE"
+                  echo "FATAL: Server unreachable. Code: $HTTP_CODE"
                   exit 1
                 fi
 
-                echo "Step 4: Adding cluster to ArgoCD via gRPC-Web..."
+                echo "Step 4: Adding cluster to ArgoCD..."
                 argocd cluster add "$CONTEXT" \
                   --name "${TARGET_CLUSTER_NAME}" \
                   --server "${ARGOCD_SERVER}" \
