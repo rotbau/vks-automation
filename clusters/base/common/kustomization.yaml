@@ -3,4 +3,5 @@ kind: Kustomization
 
 resources:
   - argocd-rbac.yaml
-  - cluster-registration-job.yaml
+  - cleanup-cluster-job.yaml
+  - register-cluster.yaml
