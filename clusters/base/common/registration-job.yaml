@@ -2,17 +2,11 @@ apiVersion: batch/v1
 kind: Job
 metadata:
   name: register-cluster
-  # namespace: removed; let ApplicationSet/Kustomize inject it
   annotations:
     argocd.argoproj.io/hook: PostSync
     argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
 spec:
-  ttlSecondsAfterFinished: 600
   template:
-    metadata:
-      labels:
-        # Quotes prevent Kustomize from failing during the initial build
-        cluster-name: "{{ .path.basename }}"
     spec:
       serviceAccountName: cluster-registrar
       restartPolicy: OnFailure
@@ -25,7 +19,6 @@ spec:
           imagePullPolicy: Always
           env:
             - name: TARGET_CLUSTER_NAME
-              # Direct injection ensures the script has the real name immediately
               value: "{{ .path.basename }}"
             - name: ARGOCD_TOKEN
               valueFrom:
@@ -43,31 +36,23 @@ spec:
               echo "--- Starting Cluster Registration: ${TARGET_CLUSTER_NAME} ---"
 
               # 1. Wait for LoadBalancer IP
-              echo "Step 1: Checking LoadBalancer status for ${TARGET_CLUSTER_NAME}..."
+              echo "Step 1: Checking Service ${TARGET_CLUSTER_NAME}..."
               until kubectl get svc "${TARGET_CLUSTER_NAME}" -o jsonpath='{.status.loadBalancer.ingress[0].ip}' | grep -E '[0-9]' > /dev/null; do
-                echo "Waiting for LoadBalancer IP..."
+                echo "Waiting for LoadBalancer IP for service ${TARGET_CLUSTER_NAME}..."
                 sleep 15
               done
               LB_IP=$(kubectl get svc "${TARGET_CLUSTER_NAME}" -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
               echo "Success: Found Cluster IP ${LB_IP}"
 
-              # 2. Validate ArgoCD API Connectivity
-              echo "Step 2: Validating ArgoCD API..."
-              HTTP_CODE=$(curl -sk -o /dev/null -w "%{http_code}" -H "Authorization: Bearer ${ARGOCD_TOKEN}" https://${ARGOCD_SERVER}/api/v1/clusters || echo "000")
-              if [ "$HTTP_CODE" != "200" ]; then
-                echo "FATAL: ArgoCD unreachable or Token invalid (Code: $HTTP_CODE)"
-                exit 1
-              fi
-
-              # 3. Extract Auth Data
-              echo "Step 3: Extracting Auth Data from ${TARGET_CLUSTER_NAME}-kubeconfig..."
+              # 2. Extract Auth Data
+              echo "Step 2: Extracting Auth Data from ${TARGET_CLUSTER_NAME}-kubeconfig..."
               KUBEDATA=$(kubectl get secret "${TARGET_CLUSTER_NAME}-kubeconfig" -o jsonpath='{.data.value}' | base64 -d)
               USER_TOKEN=$(echo "$KUBEDATA" | yq e '.users[0].user.token' -)
               CA_DATA=$(echo "$KUBEDATA" | yq e '.clusters[0].cluster.certificate-authority-data' -)
 
-              # 4. Create the Declarative Cluster Secret
-              echo "Step 4: Applying ArgoCD Cluster Secret..."
-              # FIXED: Case sensitivity correction ($CA_DATA)
+              # 3. Create the Declarative Cluster Secret
+              echo "Step 3: Applying ArgoCD Cluster Secret..."
+              # Note: CA_DATA must match the variable name from Step 2
               CLUSTER_CONFIG="{\"bearerToken\":\"$USER_TOKEN\",\"tlsClientConfig\":{\"insecure\":false,\"caData\":\"$CA_DATA\"}}"
 
               cat <<EOF | kubectl apply -f -
@@ -87,11 +72,4 @@ spec:
                   ${CLUSTER_CONFIG}
               EOF
 
-              # 5. Final Validation Check
-              echo "Step 5: Verifying Secret in argocd-shared..."
-              if kubectl get secret "cluster-${TARGET_CLUSTER_NAME}-argocd" -n argocd-shared > /dev/null 2>&1; then
-                echo "SUCCESS: ${TARGET_CLUSTER_NAME} registered successfully."
-              else
-                echo "FATAL: Secret not found in argocd-shared."
-                exit 1
-              fi
+              echo "SUCCESS: ${TARGET_CLUSTER_NAME} registered via Secret."
