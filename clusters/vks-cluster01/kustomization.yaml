@@ -17,12 +17,13 @@ patches:
       group: cni.tanzu.vmware.com
       version: v1alpha1
       kind: AntreaConfig
-      name: .* patch: |-
+      name: .*
+    patch: |-
       - op: remove
         path: /metadata/annotations
 
-# Using replacements for the strings
 replacements:
+  # 1. Update Cluster Name
   - source:
       kind: ConfigMap
       name: config-values
@@ -32,13 +33,17 @@ replacements:
         fieldPaths: ["metadata.name"]
       - select: { kind: Job, name: cluster-lifecycle }
         fieldPaths: ["spec.template.spec.containers.[name=argocd-cli].env.[name=TARGET_CLUSTER_NAME].value"]
+
+  # 2. Update Cleanup Toggle (The "Fix" for the Registration vs Unregistration path)
   - source:
       kind: ConfigMap
       name: config-values
-      fieldPath: data.CLEANUP_READY 
+      fieldPath: data.CLEANUP_READY
     targets:
       - select: { kind: Job, name: cluster-lifecycle }
         fieldPaths: ["spec.template.spec.containers.[name=argocd-cli].env.[name=CLEANUP_ENABLED].value"]
+
+  # 3. Update VKS Version
   - source:
       kind: ConfigMap
       name: config-values
@@ -47,6 +52,7 @@ replacements:
       - select: { kind: Cluster }
         fieldPaths: ["spec.topology.version"]
 
+  # 4. Update VM Class
   - source:
       kind: ConfigMap
       name: config-values
@@ -55,6 +61,7 @@ replacements:
       - select: { kind: Cluster }
         fieldPaths: ["spec.topology.variables.[name=vmClass].value"]
 
+  # 5. Update Storage Class
   - source:
       kind: ConfigMap
       name: config-values
@@ -62,6 +69,8 @@ replacements:
     targets:
       - select: { kind: Cluster }
         fieldPaths: ["spec.topology.variables.[name=storageClass].value"]
+
+  # 6. Update CP Replicas
   - source:
       kind: ConfigMap
       name: config-values
@@ -69,6 +78,8 @@ replacements:
     targets:
       - select: { kind: Cluster }
         fieldPaths: ["spec.topology.controlPlane.replicas"]
+
+  # 7. Update NP1 Replicas
   - source:
       kind: ConfigMap
       name: config-values
