@@ -1,5 +1,0 @@
-apiVersion: v1
-kind: ServiceAccount
-metadata:
-  name: cluster-registrar # This name stays the same for every cluster
-  namespace: "{{ .vsphere_namespace }}"

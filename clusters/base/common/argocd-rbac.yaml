@@ -6,7 +6,7 @@ metadata:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
-  name: cluster-registrar-local-role
+  name: cluster-registrar-role
 rules:
   - apiGroups: [""]
     resources: ["secrets", "services"]
@@ -15,28 +15,11 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
-  name: cluster-registrar-local-binding
+  name: cluster-registrar-binding
 subjects:
   - kind: ServiceAccount
     name: cluster-registrar
 roleRef:
   kind: Role
-  name: cluster-registrar-local-role
-  apiGroup: rbac.authorization.k8s.io
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: RoleBinding
-metadata:
-  # Unique name per cluster; ApplicationSet will handle the naming
-  name: argo-cluster-register
-  namespace: argocd-shared
-subjects:
-  - kind: ServiceAccount
-    name: cluster-registrar
-    # Dynamically targets the vSphere namespace from the ApplicationSet
-    namespace: '{{ .vsphere_namespace }}'
-roleRef:
-  kind: Role
-  # Points to the Role you applied manually to 'argocd-shared'
-  name: argo-cluster-writer-role 
+  name: cluster-registrar-role
   apiGroup: rbac.authorization.k8s.io
