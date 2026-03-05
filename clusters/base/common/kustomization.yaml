@@ -9,11 +9,4 @@ resources:
 
 # These prevents namePrefix from being applied to the ServiceAccount and rolebindings
 configurations:
-  - nameReference:
-      - kind: ServiceAccount
-        fieldSpecs:
-          - path: spec/serviceAccountName
-            kind: Job
-      - kind: RoleBinding
-        fieldSpecs:
-          - path: metadata/name
+  - kustomize-config.yaml
