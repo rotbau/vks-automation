@@ -6,7 +6,3 @@ resources:
   - cluster-registrar-role-binding.yaml
   - argocd-rbac.yaml
   - cluster-registration-job.yaml
-
-# These prevents namePrefix from being applied to the ServiceAccount and rolebindings
-configurations:
-  - kustomize-config.yaml

@@ -1,8 +1,0 @@
-nameReference:
-- kind: ServiceAccount
-  fieldSpecs:
-  - path: spec/serviceAccountName
-    kind: Job
-- kind: RoleBinding
-  fieldSpecs:
-  - path: metadata/name
