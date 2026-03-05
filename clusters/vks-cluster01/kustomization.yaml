@@ -23,7 +23,7 @@ patches:
         path: /metadata/annotations
 
 replacements:
-  # CLUSTER NAME (Targets both Cluster object and Job environment)
+  # 1. Cluster Name (Targets Cluster object and Job container ENV)
   - source:
       kind: ConfigMap
       name: config-values
@@ -34,7 +34,7 @@ replacements:
       - select: { kind: Job, name: cluster-lifecycle }
         fieldPaths: ["spec.template.spec.containers.[name=argocd-cli].env.[name=TARGET_CLUSTER_NAME].value"]
 
-  # CLEANUP TOGGLE (Targets Job environment)
+  # 2. Cleanup Toggle (Targets Job container ENV)
   - source:
       kind: ConfigMap
       name: config-values
@@ -43,16 +43,7 @@ replacements:
       - select: { kind: Job, name: cluster-lifecycle }
         fieldPaths: ["spec.template.spec.containers.[name=argocd-cli].env.[name=CLEANUP_ENABLED].value"]
 
-  # SYNC TRIGGER (Forces Job to recreate by using the ConfigMap's version as a unique ID)
-  - source:
-      kind: ConfigMap
-      name: config-values
-      fieldPath: metadata.resourceVersion
-    targets:
-      - select: { kind: Job, name: cluster-lifecycle }
-        fieldPaths: ["spec.template.spec.containers.[name=argocd-cli].env.[name=SYNC_ID].value"]
-
-  # REMAINING CLUSTER PARAMS
+  # 3. Standard Cluster Replacements
   - source:
       kind: ConfigMap
       name: config-values
