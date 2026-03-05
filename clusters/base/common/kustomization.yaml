@@ -3,6 +3,7 @@ kind: Kustomization
 
 resources:
   - cluster-registrar-sa.yaml
+  - cluster-registrar-role-binding.yaml
   - argocd-rbac.yaml
   - cluster-registration-job.yaml
 

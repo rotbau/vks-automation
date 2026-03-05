@@ -1,0 +1,20 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  # Unique name to avoid collisions in the shared namespace
+  name: cluster-registrar-{{ .vsphere_namespace }}-binding
+  namespace: argocd-shared
+  annotations:
+    # This ensures the binding is created BEFORE the registration job (PostSync) runs
+    argocd.argoproj.io/hook: PreSync
+    # This cleans up the old hook record so it can re-run on every sync if needed
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+subjects:
+- kind: ServiceAccount
+  # This matches the Unified Service Account name we established
+  name: cluster-registrar
+  namespace: "{{ .vsphere_namespace }}"
+roleRef:
+  kind: Role
+  name: argo-cluster-writer-role
+  apiGroup: rbac.authorization.k8s.io
