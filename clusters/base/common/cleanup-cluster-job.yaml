@@ -41,20 +41,38 @@ spec:
 
               echo "===================================================="
               echo "CLEANUP JOB START: $(date)"
-              echo "TARGET_CLUSTER_NAME: ${TARGET_CLUSTER_NAME}"
-              echo "CLEANUP_ENABLED:     ${CLEANUP_ENABLED}"
+              echo "TARGET:  ${TARGET_CLUSTER_NAME}"
+              echo "CLEANUP: ${CLEANUP_ENABLED}"
               echo "===================================================="
 
-              # 1. Guard Rail: Skip if cleanup isn't explicitly 'true'
               if [[ "${CLEANUP_ENABLED,,}" != "true" ]]; then
-                echo "Cleanup not requested. Skipping unregistration logic."
+                echo "Cleanup not requested. Exiting."
                 exit 0
               fi
 
-              echo "--- Starting Cluster Unregistration: ${TARGET_CLUSTER_NAME} ---"
+              echo "--- Action: Removing ${TARGET_CLUSTER_NAME} from ArgoCD ---"
               
-              # 2. Execute Deletion and Capture both Output and Exit Code
-              # We temporarily disable 'set -e' to handle the error manually
+              # Disable exit-on-error so we can handle the Permission Denied manually
               set +e
-              OUTPUT=$(argocd cluster rm "${TARGET_CLUSTER_NAME}" \
+              argocd cluster rm "${TARGET_CLUSTER_NAME}" \
                 --server "${ARGOCD_SERVER}" \
+                --auth-token "${ARGOCD_TOKEN}" \
+                --insecure \
+                --grpc-web \
+                --yes > /tmp/argo.log 2>&1
+              
+              EXIT_CODE=$?
+              set -e
+
+              # Logic branch based on the result stored in the log file
+              if [ $EXIT_CODE -eq 0 ]; then
+                echo "SUCCESS: ${TARGET_CLUSTER_NAME} removed."
+              elif grep -iq "not found" /tmp/argo.log; then
+                echo "NOTICE: Cluster was not in ArgoCD (already removed)."
+              else
+                echo "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!"
+                echo "FATAL: Unregistration failed with code $EXIT_CODE"
+                cat /tmp/argo.log
+                echo "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!"
+                exit 1
+              fi
