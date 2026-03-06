@@ -5,6 +5,7 @@ metadata:
   namespace: test-ns     #vSphere Namespace  
 data:
   CLUSTER_NAME: "vks-cluster02"
+  CLEANUP_READY: "true"
   VKS_VERSION: "v1.32.7---vmware.3-fips-vkr.1"
   CP_REPLICAS: "1"
   NP1_REPLICAS: "2"
