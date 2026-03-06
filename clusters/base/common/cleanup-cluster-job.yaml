@@ -50,10 +50,10 @@ spec:
                 exit 0
               fi
 
-              echo "--- Action: Removing ${TARGET_CLUSTER_NAME} from ArgoCD ---"
+              echo "--- Step 1: Removing ${TARGET_CLUSTER_NAME} from ArgoCD ---"
               
               set +e
-              # Run the removal
+              # Run removal. We expect exit code 20 here due to kubeconfig quirk.
               argocd cluster rm "${TARGET_CLUSTER_NAME}" \
                 --server "${ARGOCD_SERVER}" \
                 --auth-token "${ARGOCD_TOKEN}" \
@@ -64,15 +64,9 @@ spec:
               EXIT_CODE=$?
               set -e
 
-              # LOGIC:
-              # 1. If Exit Code is 0, it's a win.
-              # 2. If it says 'removed' in the log, it's a win (even if exit code is 20).
-              # 3. If it says 'not found', it's a win.
-              
+              # We accept 0 (perfect), "removed" (server worked, local failed), or "not found" (already done).
               if [ $EXIT_CODE -eq 0 ] || grep -iq "removed" /tmp/argo.log || grep -iq "not found" /tmp/argo.log; then
                 echo "SUCCESS: ${TARGET_CLUSTER_NAME} is no longer in ArgoCD."
-                cat /tmp/argo.log | grep -v "Context" || true # Show logs but hide the kubeconfig noise
-                exit 0
               else
                 echo "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!"
                 echo "FATAL: Unregistration failed with code $EXIT_CODE"
@@ -80,3 +74,15 @@ spec:
                 echo "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!"
                 exit 1
               fi
+
+              echo "--- Step 2: Final Infrastructure Check ---"
+              if kubectl get cluster "${TARGET_CLUSTER_NAME}" > /dev/null 2>&1; then
+                echo "NOTICE: The VKS Cluster object still exists in the Management Cluster."
+                echo "SAFE TO PROCEED: You can now remove the Cluster resource from Git to delete the VMs."
+              else
+                echo "INFO: Cluster object already removed from Management Cluster."
+              fi
+
+              echo "===================================================="
+              echo "CLEANUP COMPLETE: Infrastructure Offboarding Finished."
+              echo "===================================================="
