@@ -20,6 +20,7 @@ spec:
       containers:
         - name: argocd-cli
           image: harbor.vdoubleb.com/argocd/argo-tools:v2
+          imagePullPolicy: Always
           env:
             - name: TARGET_CLUSTER_NAME
               value: "pending"
@@ -44,17 +45,16 @@ spec:
               echo "CLEANUP_ENABLED:     ${CLEANUP_ENABLED}"
               echo "===================================================="
 
+              # 1. Guard Rail: Skip if cleanup isn't explicitly 'true'
               if [[ "${CLEANUP_ENABLED,,}" != "true" ]]; then
                 echo "Cleanup not requested. Skipping unregistration logic."
                 exit 0
               fi
 
               echo "--- Starting Cluster Unregistration: ${TARGET_CLUSTER_NAME} ---"
-              argocd cluster rm "${TARGET_CLUSTER_NAME}" \
+              
+              # 2. Execute Deletion and Capture both Output and Exit Code
+              # We temporarily disable 'set -e' to handle the error manually
+              set +e
+              OUTPUT=$(argocd cluster rm "${TARGET_CLUSTER_NAME}" \
                 --server "${ARGOCD_SERVER}" \
-                --auth-token "${ARGOCD_TOKEN}" \
-                --insecure \
-                --grpc-web \
-                --yes || echo "Cluster ${TARGET_CLUSTER_NAME} not found in ArgoCD (Already removed)."
-
-              echo "SUCCESS: ${TARGET_CLUSTER_NAME} removed from ArgoCD."
