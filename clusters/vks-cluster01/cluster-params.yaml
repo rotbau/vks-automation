@@ -4,7 +4,7 @@ metadata:
   name: config-values
   namespace: test-ns     #vSphere Namespace  
 data:
-  CLEANUP_READY: "true"  # Set to "true" to trigger cluster unregistration and cleanup
+  CLEANUP_READY: "false"  # Set to "true" to trigger cluster unregistration and cleanup
   CLUSTER_NAME: "vks-cluster01"
   VKS_VERSION: "v1.35.0---vmware.2-vkr.4"
   CP_REPLICAS: "1"
