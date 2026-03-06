@@ -23,7 +23,7 @@ patches:
         path: /metadata/annotations
 
 replacements:
-  # 1. Cluster Name (Targets Cluster object and Job container ENV)
+  # Update Cluster Name in Cluster Object and BOTH Jobs
   - source:
       kind: ConfigMap
       name: config-values
@@ -31,19 +31,22 @@ replacements:
     targets:
       - select: { kind: Cluster }
         fieldPaths: ["metadata.name"]
-      - select: { kind: Job, name: cluster-lifecycle }
+      - select: { kind: Job, name: register-cluster }
+        fieldPaths: ["spec.template.spec.containers.[name=argocd-cli].env.[name=TARGET_CLUSTER_NAME].value"]
+      - select: { kind: Job, name: cleanup-cluster }
         fieldPaths: ["spec.template.spec.containers.[name=argocd-cli].env.[name=TARGET_CLUSTER_NAME].value"]
 
-  # 2. Cleanup Toggle (Targets Job container ENV)
+  # Update Cleanup Toggle in BOTH Jobs
   - source:
       kind: ConfigMap
       name: config-values
       fieldPath: data.CLEANUP_READY
     targets:
-      - select: { kind: Job, name: cluster-lifecycle }
+      - select: { kind: Job, name: register-cluster }
+        fieldPaths: ["spec.template.spec.containers.[name=argocd-cli].env.[name=CLEANUP_ENABLED].value"]
+      - select: { kind: Job, name: cleanup-cluster }
         fieldPaths: ["spec.template.spec.containers.[name=argocd-cli].env.[name=CLEANUP_ENABLED].value"]
 
-  # 3. Standard Cluster Replacements
   - source:
       kind: ConfigMap
       name: config-values
@@ -51,7 +54,6 @@ replacements:
     targets:
       - select: { kind: Cluster }
         fieldPaths: ["spec.topology.version"]
-
   - source:
       kind: ConfigMap
       name: config-values
@@ -59,7 +61,6 @@ replacements:
     targets:
       - select: { kind: Cluster }
         fieldPaths: ["spec.topology.variables.[name=vmClass].value"]
-
   - source:
       kind: ConfigMap
       name: config-values
@@ -67,7 +68,6 @@ replacements:
     targets:
       - select: { kind: Cluster }
         fieldPaths: ["spec.topology.variables.[name=storageClass].value"]
-
   - source:
       kind: ConfigMap
       name: config-values
@@ -75,7 +75,6 @@ replacements:
     targets:
       - select: { kind: Cluster }
         fieldPaths: ["spec.topology.controlPlane.replicas"]
-
   - source:
       kind: ConfigMap
       name: config-values
