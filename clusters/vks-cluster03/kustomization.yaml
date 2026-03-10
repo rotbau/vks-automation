@@ -3,4 +3,4 @@ kind: Kustomization
 
 resources:
   - vks-cluster03-manifest.yaml
-  - base/common/
+  - ../base/common/
