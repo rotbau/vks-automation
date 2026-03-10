@@ -2,13 +2,13 @@ apiVersion: argoproj.io/v1alpha1
 kind: ApplicationSet
 metadata:
   name: cluster-provisioner
-  namespace: argocd-shared
+  namespace: argocd-shared                                          # vSphere namespace where ArgoCD is installed
 spec:
   goTemplate: true
   goTemplateOptions: ["missingkey=error"]
   generators:
     - git:
-        repoURL: 'https://github.com/rotbau/vks-automation.git'
+        repoURL: 'https://github.com/rotbau/vks-automation.git'     # Git Repo
         revision: HEAD
         files:
           - path: "clusters/*/cluster-info.json"
@@ -23,7 +23,7 @@ spec:
     spec:
       project: default
       source:
-        repoURL: 'https://github.com/rotbau/vks-automation.git'
+        repoURL: 'https://github.com/rotbau/vks-automation.git'     # Git Repo
         targetRevision: HEAD
         path: 'clusters/{{ .path.basename }}'
         kustomize:
@@ -33,7 +33,7 @@ spec:
           commonAnnotations:
             vks.vmware.com/target-ns: '{{ .vsphere_namespace }}'
       destination:
-        server: https://10.0.104.2:443
+        server: https://10.0.104.2:443                              # Supervisor Cluster Endpoint
         namespace: '{{ .vsphere_namespace }}'
       syncPolicy:
         automated:
