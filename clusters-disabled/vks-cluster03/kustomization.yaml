@@ -21,7 +21,7 @@ replacements:
 # Cleanup logic from cluster-params file
   - source:
       kind: ConfigMap
-      name: vks-cluster03-config-values
+      name: config-values
       fieldPath: data.CLEANUP_READY
     targets:
       - select: { kind: Job, name: register-cluster }
