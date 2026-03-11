@@ -5,4 +5,4 @@ metadata:
   namespace: test-ns     #vSphere Namespace  
 data:
   CLUSTER_NAME: "vks-cluster03"
-  CLEANUP_READY: "false"
+  CLEANUP_READY: "true"
