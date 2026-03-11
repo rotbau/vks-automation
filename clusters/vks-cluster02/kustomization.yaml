@@ -36,6 +36,16 @@ replacements:
         fieldPaths: ["spec.template.spec.containers.[name=argocd-cli].env.[name=TARGET_CLUSTER_NAME].value"]
       - select: { kind: Job, name: cleanup-cluster }
         fieldPaths: ["spec.template.spec.containers.[name=argocd-cli].env.[name=TARGET_CLUSTER_NAME].value"]
+# Cleanup logic from cluster-params file
+  - source:
+      kind: ConfigMap
+      name: vks-cluster03-config-values
+      fieldPath: data.CLEANUP_READY
+    targets:
+      - select: { kind: Job, name: register-cluster }
+        fieldPaths: ["spec.template.spec.containers.[name=argocd-cli].env.[name=CLEANUP_ENABLED].value"]
+      - select: { kind: Job, name: cleanup-cluster }
+        fieldPaths: ["spec.template.spec.containers.[name=argocd-cli].env.[name=CLEANUP_ENABLED].value"]
   - source:
       kind: ConfigMap
       name: config-values
