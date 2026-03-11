@@ -3,6 +3,7 @@ kind: Kustomization
 
 resources:
   - vks-cluster03-manifest.yaml
+  - cluster-params.yaml
   - ../base/common/
 
 replacements:
