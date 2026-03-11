@@ -6,8 +6,3 @@ metadata:
 data:
   CLUSTER_NAME: "vks-cluster03"
   CLEANUP_READY: "true"
-  VKS_VERSION: "v1.32.7---vmware.3-fips-vkr.1"
-  CP_REPLICAS: "1"
-  NP1_REPLICAS: "1"
-  VM_CLASS: "best-effort-large"
-  STORAGE_CLASS: "vsan-default-storage-policy"
