@@ -10,19 +10,7 @@ labels:
     pairs:
       cert-manager: "true"
       istio: "true"
-
-# Using patches for the integers
-#patches:
-#  - target:
-#      kind: Cluster
-#    patch: |-
-#      - op: replace
-#        path: /spec/topology/controlPlane/replicas
-#        value: 3
-#      - op: replace
-#        path: /spec/topology/workers/machineDeployments/0/replicas
-#        value: 5
-
+      
 # Using replacements for the strings
 replacements:
   - source:

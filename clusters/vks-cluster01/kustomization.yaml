@@ -11,7 +11,7 @@ labels:
     pairs:
       cert-manager: "true"
       istio: "true"
-
+# Antreaconif doesn't allow annotation and will error.  This removes them
 patches:
   - target:
       group: cni.tanzu.vmware.com
