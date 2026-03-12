@@ -161,7 +161,7 @@ kubectl apply -f argocd/appsets/cluster-provisioner.yaml
 kubectl get applicationset -n argocd-shared
 ```
 
-## VKS Cluster Provisioning
+## VKS Cluster LCM
 
 I have two different examples of provisioing VKS clusters with ArgoCD.  You can choose what works best for your environment.
 
@@ -341,44 +341,70 @@ replacements:
    - create a VKS cluster using the /clusters/clustername/vks-cluster03-manifest.yaml defined in the kustomization
    - register the cluster to ArgoCD using the base/common/register-cluster-job.yaml
 
+### Updating Cluster
 
+1. For dynamic clusters change parameters in cluster-params.yaml.  For static cluster change the static cluster manifest.
+2. Submit change to git repository
+3. ArgoCD will detect the change and remmediate the cluster
+4. This can change items like version, vm size, scale nodes, etc
+
+### Deleting Cluster
+
+Deleting a cluster is a two stage process if you want to assure the cluster is gracefully removed from ArgoCD -> Settings -> Clusters.
+
+1. Change the cluster-params.yaml `CLEANUP_READY` field to true and push change to git.  This triggers the cluster-cleanup-job to run which removes the cluster from ArgoCD
+2. Once the clusteer is removed from ArgoCD Settings -> Clusters, you can move the entire vks-clusterXX folder from /cluster to /clusters-disabled and push the change to git.
+3. Once the change is synced the cluster will begin deletion process
+4. The deletion process can take some time to complete due to the way cluster API processes this.  The CP node(s) are deleted first and then the worker nodes wait for the node drain timeout before they get deleted.
 
 ## Troubleshooting
 
-cluster will show as unknown in ArgoCD UI and CLI unitl an app is deployed
+- Cluster not provisioning and error in the argocd-applicationset controller similar to
+```
+level=error msg="validation error found during application validation: application destination spec is invalid: error getting cluster by server \"https://{supervisorIP}:443\": rpc error: code = NotFound desc = cluster \"https://{supervisorIP}443\" not found" applicationset=argocd-shared/cluster-provisioner
+time="2026-03-10T16:48:04Z" level=info msg="end reconcile in 118.551923ms" applicationset=argocd-shared/cluster-provisioner requeueAfter=3m0s
+```
+Cause: Supervisor has not been added to argoCD or the vsphere namespace is not part of the Supervisor control
+Fix: Register Supervisor and include all vsphere namespace you intent to provision clusters from ArgoCD to
+```
+ argocd cluster add 10.0.104.2 --namespace argocd-shared --namespace test-ns
+```
 
-argo-manager SA and secret are created on the workload cluster.  You can verify this works by doing
+- cluster showing as unknown in ArgoCD UI and CLI
+Fix: This is a known issue until an argoCD application has been deployed to the cluster
+
+- Verify argo-manager SA and secret are created on the workload cluster.  You can verify this works by doing
 ```
 kubectl auth can-i list nodes --as=system:serviceaccount:kube-system:argocd-manager
 ```
 
-Verify cluster secret is properly formated in the ns where argo is running
+- Verify cluster secret is properly formated in the ns where argo is running
 ```
 kubectl get secret cluster-10.0.104.5-2784474006 -n argocd-shared -o jsonpath='{.data.config}' | base64 -d
 ```
 You will see base64 encoded "certData":"b64certdata","keyData":"b64keydata","caData":"b64cadata". this should be like you see in the kubeconfig
 
-Check if the accounts still exist
-# List all accounts and their enabled status
+- Check if the accounts still exist
 ```
 kubectl get cm argocd-cm -n argocd-shared -o jsonpath='{.data}' | grep -oE "accounts\.[^:]+"
-
-# Check if a specific account (e.g., 'admin') is disabled or has specific flags
+```
+- Check if a specific account (e.g., 'admin') is disabled or has specific flags
+```
 kubectl get cm argocd-cm -n argocd-shared -o jsonpath='{.data.accounts\.admin}'
 ```
-# Extract only the RBAC policy CSV
+- Extract only the RBAC policy CSV
 ```
 kubectl get cm argocd-rbac-cm -n argocd-shared -o jsonpath='{.data.policy\.csv}'
 ```
 
-# Grep for cluster-specific permissions to see who can add/manage them
+- Grep for cluster-specific permissions to see who can add/manage them
 ```
 kubectl get cm argocd-rbac-cm -n argocd-shared -o jsonpath='{.data.policy\.csv}' | grep "clusters,"
 ```
 
 Also run `argocd account list` to verify the one used in job is there
 
-View Cluster Secret
+- View Cluster Secret
 ```
 # Check the server URL and the name assigned to the cluster
 kubectl get secret -n argocd-shared -l argocd.argoproj.io/secret-type=cluster -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{.data.server}{"\n"}{end}' | while read name server; do echo -en "$name\t"; echo "$server" | base64 -d; echo; done
@@ -387,13 +413,7 @@ kubectl get secret -n argocd-shared -l argocd.argoproj.io/secret-type=cluster -o
 kubectl get secret cluster-10.0.104.5 -n argocd-shared -o jsonpath='{.data.config}' | base64 -d | grep -oE "(bearerToken|tlsClientConfig)"
 ```
 
-Get workload cluster secret
+- Get workload cluster secret
 ```
 kubectl get secret -n kube-system $(kubectl get sa argocd-manager -n kube-system -o jsonpath='{.secrets[0].name}') -o jsonpath='{.data.token}' | base64 -d | cut -c 1-20
-```
-
-Check argocd-manager auth
-```
-# This uses the --as flag to simulate the argocd-manager's identity
-kubectl auth can-i "*" "*" --as=system:serviceaccount:kube-system:argocd-manager
 ```
