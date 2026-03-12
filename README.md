@@ -113,7 +113,7 @@ kubectl create secret generic argocd-provisioner-token \
   --from-literal=token=$TOKEN
 ```
 4. Configure Github secret if your repository is not public.  This gets created in the namespace argocd runs.
-/argocd/repo-credentials.yaml
+kubectl apply -f /argocd/repo-credentials.yaml
 ```
 apiVersion: v1
 kind: Secret
@@ -133,7 +133,7 @@ stringData:
     {redacted}
     -----END RSA PRIVATE KEY-----
 ```
-5. Be sure your Supervisor Cluster and namespace has been registered with your ArgoCD Instance.  You should see it in ArgoCD UI -> Settings -> Clusters.
+5. Be sure your Supervisor Cluster and namespace have been registered with your ArgoCD Instance.  You should see it in ArgoCD UI -> Settings -> Clusters.
 
 If the Supervisor isn't listed you can register it using the argocd CLI.  You need to make sure all vSphere namespaces you are creating clusters in are also part of this registration.
 ```
@@ -151,11 +151,10 @@ docker push registry.example.com/{project}/argo-tools:v2
 
 ## Setup Repository and Create applicationset
 
-1. Clone or Fork this repository into your github
-2. Adjust the /argocd/appsets/cluster-provisioner.yaml with your correct repository details, vsphere namespace where ArgoCD is installed and Supervisor endpoint
-3. Create the applicationset
+1. Adjust the /argocd/appsets/cluster-provisioner.yaml with your correct repository details, the vsphere namespace where ArgoCD is installed and Supervisor endpoint
+2. Create the applicationset
 ```
-kubectl apply -f cluster-provisioner.yaml
+kubectl apply -f argocd/appsets/cluster-provisioner.yaml
 ```
 
 ## VKS Cluster Provisioning
