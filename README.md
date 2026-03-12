@@ -77,7 +77,7 @@ kubectl get secret -n argocd-shared argocd-initial-admin-secret -o jsonpath='{.d
 
 1. Clone or fork this repository into your git 
 
-2. Verify account is active and roles assigned
+2. Verify `cluster-registrar` service account is active and roles assigned
 
 - Check if the account is active
 ```
@@ -155,6 +155,10 @@ docker push registry.example.com/{project}/argo-tools:v2
 2. Create the applicationset
 ```
 kubectl apply -f argocd/appsets/cluster-provisioner.yaml
+```
+3. Verify applicationset was created
+```
+kubectl get applicationset -n argocd-shared
 ```
 
 ## VKS Cluster Provisioning
