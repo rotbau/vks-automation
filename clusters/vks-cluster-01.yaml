@@ -1,0 +1,43 @@
+apiVersion: cluster.x-k8s.io/v1beta1
+kind: Cluster
+metadata:
+  name: vks-cluster-01
+spec:
+  clusterNetwork:
+    pods:
+      cidrBlocks:
+        - 192.168.128.0/17
+    services:
+      cidrBlocks:
+        - 198.51.100.0/12
+  topology:
+    class: builtin-generic-v3.8.0
+    version: v1.36.1---vmware.4-vkr.5   # e.g., v1.36.1---vmware.4-vkr.5
+    variables:
+      - name: vmClass
+        value: best-effort-medium
+      - name: storageClass
+        value: <your-vsphere-storage-class>
+    controlPlane:
+      replicas: 1
+    workers:
+      machineDeployments:
+        - class: node-pool
+          name: worker-pool-01
+          replicas: 2
+---
+apiVersion: addons.kubernetes.vmware.com/v1alpha1
+kind: AddonInstall
+metadata:
+  name: vks-cluster-01-cert-manager
+spec:
+  addonRef:
+    name: cert-manager
+  releaseFilter:
+    ref:
+      name: cert-manager.kubernetes.vmware.com.1.21.2-vmware.1-vks.1  # Set target AddonRelease name from kubectl get addonreleases -n vmware-system-vks-public
+      namespace: vmware-system-vks-public
+  clusters:
+  - selector:
+      matchLabels:
+        cluster.x-k8s.io/cluster-name: vks-cluster-01    # Expects <clustername>

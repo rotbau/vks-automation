@@ -1,0 +1,32 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: vks-cluster-factory
+  namespace: https://github.com/rotbau/vks-automation.git
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - git:
+        repoURL: https://github.com/rotbau/vks-automation.git
+        revision: main
+        directories:
+          - path: clusters/*
+  template:
+    metadata:
+      name: '{{.path.basename}}'
+    spec:
+      project: default
+      source:
+        repoURL: https://github.com/rotbau/vks-automation.git
+        targetRevision: main
+        path: '{{.path.path}}'
+      destination:
+        server: https://md1-vcfa.vcf.vtechk8s.com/proxy/k8s/namespaces/urn:vcloud:namespace:3ae0bafc-cec9-4c1e-b845-ee4149957c45
+        namespace: devteam-a-mkhxy
+      syncPolicy:
+        automated:
+          prune: false
+          selfHeal: true
+        syncOptions:
+          - RespectIgnoreDifferences=true
