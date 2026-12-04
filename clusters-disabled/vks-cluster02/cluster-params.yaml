@@ -6,7 +6,7 @@ metadata:
 data:
   CLUSTER_NAME: "vks-cluster02"
   CLEANUP_READY: "true"
-  VKS_VERSION: "v1.32.7---vmware.3-fips-vkr.1"
+  VKS_VERSION: "v1.33.6---vmware.1-fips-vkr.2"
   CP_REPLICAS: "1"
   NP1_REPLICAS: "2"
   VM_CLASS: "best-effort-large"
