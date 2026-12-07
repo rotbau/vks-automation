@@ -24,7 +24,7 @@ spec:
       machineDeployments:
         - class: node-pool
           name: worker-pool-01
-          replicas: 2
+          replicas: 1
 ---
 apiVersion: addons.kubernetes.vmware.com/v1alpha1
 kind: AddonInstall
